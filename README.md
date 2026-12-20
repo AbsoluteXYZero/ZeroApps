@@ -152,6 +152,14 @@ The app targets Android SDK 25 on purpose. Above SDK 25, Android does not send i
 - The app saves the values that Play gives it when it registers as a device. These values identify the phone to Play. They cannot sign in to your account. The Android backup does not include them.
 - All connections use HTTPS. The app blocks unencrypted connections.
 
+### Virus scan
+
+No security vendor on VirusTotal flagged the APK of release 1.0. [See the full VirusTotal report](https://www.virustotal.com/gui/file/2a1185bc5db166b6cfb83f5603bc2f5f523622cc98c58016501b62cfb4aeec16).
+
+<p align="center"><a href="https://www.virustotal.com/gui/file/2a1185bc5db166b6cfb83f5603bc2f5f523622cc98c58016501b62cfb4aeec16"><img src="docs/screenshots/virustotal.jpg" width="520" alt="VirusTotal: 0 of 65 security vendors flagged Zero-Apps-1.0.apk"></a></p>
+
+If you have doubts, scan the APK yourself. The SHA-256 of the file is on the [release page](https://github.com/AbsoluteXYZero/ZeroApps/releases/tag/v1.0).
+
 ## Build
 
 ```sh
