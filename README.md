@@ -33,6 +33,7 @@ The Google Play Store leaves gaps in how it handles your apps. Zero Apps fills t
 - [Requirements](#requirements)
 - [Privacy and security](#privacy-and-security)
 - [Build](#build)
+- [AI disclosure](#ai-disclosure)
 - [License](#license)
 - [Credits](#credits)
 
@@ -184,6 +185,17 @@ If you have doubts, scan the APK yourself. The SHA-256 of the file is on the [re
 
 - `keystore.properties` holds the signing values. It is not in git.
 - `targetSdk` must stay at 25, because install detection needs it.
+
+## AI disclosure
+
+Zero Apps is an AI-assisted project. The developer built it with [Claude](https://claude.ai) by Anthropic.
+
+- Claude aided in writing the new code: the code that merges the features of the three source apps, and the new features.
+- Claude did not write the original code. That code comes from AppShelf, Installalogs and android-ui-kit.
+- The developer checked the original code and had all unnecessary features and permissions removed. Then the developer directed each new feature and each change.
+- The developer tested each build on a real phone, for correct behavior, safety and security.
+
+The code from AppShelf, Installalogs and android-ui-kit is the work of their authors. The Credits section lists them with respect.
 
 ## License
 
