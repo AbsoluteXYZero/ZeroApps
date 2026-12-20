@@ -253,7 +253,7 @@ object AppCard {
             setText(action.title)
             setTextColor(Ui.TEXT)
             setPadding(0, px(a, 6f), 0, 0)
-        })
+        }, LinearLayout.LayoutParams(-2, -2))   // not the full width of the tile: the text would start at its left edge
         onTap(a, dialog, action)
     }
 
