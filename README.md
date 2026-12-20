@@ -168,6 +168,39 @@ The app targets Android SDK 25 on purpose. Above SDK 25, Android does not send i
 - The app saves the values that Play gives it when it registers as a device. These values identify the phone to Play. They cannot sign in to your account. The Android backup does not include them.
 - All connections use HTTPS. The app blocks unencrypted connections.
 
+### Google Play token
+
+**What it is:** a sign-in token of the type `androidmarket`. The Play Store app uses the same type of token to talk to Google Play. Android's account system gives it to Zero Apps after you choose your account. Zero Apps never sees your password. On a fresh install, Google can first ask you to approve the access.
+
+**What it gives access to:** only the Google Play store service, as your account. It gives no access to Gmail, Drive, Photos or other Google services. The token is not read-only, because it is the Play Store's own token type.
+
+**How Zero Apps uses it:** only for read requests:
+
+- Register the app with Google Play as a device.
+- Read your library and your purchase history.
+- Read app details: names, versions, release notes and icons.
+
+Zero Apps never buys, installs, reviews or changes anything on your account.
+
+**Where it is saved:** nowhere in Zero Apps. Android keeps the token in its account system. Zero Apps asks for it for each request and holds it in memory only. When Google rejects an old token, the app asks for a new one.
+
+**If someone stole it:** as far as we know, a thief could do these things until the token expires:
+
+- Read your Play library and your purchase history.
+- Add free apps to your library.
+- Post or delete Play reviews in your name.
+
+A thief could not spend money, because Google asks for an extra confirmation for paid items. A thief could also not sign in to your Google account or change its password.
+
+**Why the risk is low:**
+
+- Zero Apps never writes the token to storage.
+- Android isolates the memory of each app. Another app cannot read the token without root access or a serious Android security flaw.
+- Zero Apps sends the token only to Google, and only over HTTPS.
+- The token expires. Google limits its lifetime.
+
+To stop the use of the token, tap **Sign out** in the Play library menu. To remove the access fully, uninstall Zero Apps.
+
 ### Virus scan
 
 No security vendor on VirusTotal flagged the APK of release 1.0. [See the full VirusTotal report](https://www.virustotal.com/gui/file/2a1185bc5db166b6cfb83f5603bc2f5f523622cc98c58016501b62cfb4aeec16).
