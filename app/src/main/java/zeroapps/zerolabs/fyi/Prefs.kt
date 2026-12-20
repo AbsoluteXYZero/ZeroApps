@@ -4,6 +4,9 @@ import zeroapps.zerolabs.fyi.uikit.Haptics
 import android.content.Context
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import zeroapps.zerolabs.fyi.play.LibrarySort
+import zeroapps.zerolabs.fyi.play.LibraryType
+import zeroapps.zerolabs.fyi.play.LibraryView
 
 /** Сохранённые настройки. */
 class Prefs(ctx: Context) {
@@ -42,6 +45,27 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("rescan_next", 0)
         set(v) = sp.edit().putLong("rescan_next", v).apply()
     var rescanNoChange by bool("rescan_no_change", false)
+
+    /* [ZeroLabs] 2026-12-19 10:23 PM - added: filters of the Play library */
+    /** Order and filters of the library screen. The search text is not kept. */
+    var libraryView: LibraryView
+        get() {
+            val types = sp.getStringSet("library_types", null).orEmpty()
+            return LibraryView(
+                sort = LibrarySort.entries.firstOrNull { it.name == sp.getString("library_sort", "") } ?: LibrarySort.NEWEST,
+                types = LibraryType.entries.filter { it.name in types }.toSet(),
+                paid = choice("library_paid"),
+                installed = choice("library_installed"),
+            )
+        }
+        set(v) = sp.edit()
+            .putString("library_sort", v.sort.name)
+            .putStringSet("library_types", v.types.map { it.name }.toSet())
+            .putString("library_paid", v.paid?.toString())
+            .putString("library_installed", v.installed?.toString())
+            .apply()
+
+    private fun choice(key: String): Boolean? = sp.getString(key, null)?.toBooleanStrictOrNull()
 
     private fun bool(key: String, def: Boolean) = object : ReadWriteProperty<Any?, Boolean> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getBoolean(key, def)

@@ -45,7 +45,6 @@ class AppItemView(ctx: Context) : View(ctx) {
     private val bmpP = Paint(Paint.FILTER_BITMAP_FLAG)
     private val iconSize = dp(44f).toInt()
     private val dst = Rect()
-    private val r = RectF()
 
     var row: Row? = null
         set(v) {
@@ -133,26 +132,23 @@ class AppItemView(ctx: Context) : View(ctx) {
         FitText.draw(c, ver, right, y2, dateP, verW)
         FitText.draw(c, a.pkg, x, y2, pkgP, right - x - verW - dp(10f))
 
-        // плашка источника: цветная точка и название
-        val pillTop = y1 + dp(28f) * grow
-        val ph = dp(20f) * grow
-        val textW = pillP.measureText(rw.source).coerceAtMost(right - x - dp(28f))
-        val pw = textW + dp(26f)
-        r.set(x, pillTop, x + pw, pillTop + ph)
-        fill.color = Ui.withAlpha(a.source.color, if (Ui.light) 0.14f else 0.20f)
-        c.drawRoundRect(r, ph / 2, ph / 2, fill)
+        /* [ZeroLabs] 2026-12-19 11:03 PM - edited: source without a background */
+        // источник: цветная точка и название
+        val middle = y1 + dp(38f) * grow
+        val y3 = middle - (pillP.ascent() + pillP.descent()) / 2
+        val sourceX = x + dp(14f)
+        val sourceW = pillP.measureText(rw.source).coerceAtMost(right - sourceX)
         fill.color = a.source.color
-        c.drawCircle(x + dp(10f), r.centerY(), dp(3.5f), fill)
+        c.drawCircle(x + dp(4f), middle, dp(4f), fill)
         pillP.color = Ui.TEXT
-        val y3 = r.centerY() - (pillP.ascent() + pillP.descent()) / 2
-        FitText.draw(c, rw.source, x + dp(18f), y3, pillP, textW)
-        // заметка — справа от плашки источника; длинная не помещается, тогда только метка, что она есть
-        if (rw.note.isNotEmpty()) {
-            val nx = r.right + dp(10f)
+        FitText.draw(c, rw.source, sourceX, y3, pillP, sourceW)
+        // заметка — справа от источника; длинная не помещается, тогда только метка, что она есть
+        val noteX = sourceX + sourceW + dp(12f)
+        if (rw.note.isNotEmpty() && noteX < right) {
             val full = "✎ " + rw.note.replace('\n', ' ')
-            val fits = FitText.scale(pillP, full, right - nx) >= 0.8f
+            val fits = FitText.scale(pillP, full, right - noteX) >= 0.8f
             pillP.color = Ui.TEXT3
-            FitText.draw(c, if (fits) full else "✎", nx, y3, pillP, right - nx)
+            FitText.draw(c, if (fits) full else "✎", noteX, y3, pillP, right - noteX)
         }
     }
 }

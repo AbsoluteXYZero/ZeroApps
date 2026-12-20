@@ -14,6 +14,7 @@ object Notifier {
     private const val ERRORS = "errors"
 
     const val ID_SCAN = 1
+    const val ID_LIBRARY = 5
     private const val ID_SUMMARY = 2
     private const val ID_NO_CHANGE = 3
     private const val ID_ERROR = 4
@@ -38,7 +39,8 @@ object Notifier {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return Notification.Builder(ctx, channel)
-            .setSmallIcon(R.drawable.ic_stat_delta)
+            /* [ZeroLabs] 2026-12-19 11:26 PM - edited: app icon image for notifications */
+            .setSmallIcon(R.drawable.ic_stat_shelf)
             .setContentTitle(ctx.getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(PendingIntent.getActivity(ctx, 0, open, flags))
@@ -80,6 +82,22 @@ object Notifier {
             .setProgress(total, done, total == 0)
             .build()
     }
+
+    /* [ZeroLabs] 2026-12-19 10:11 PM - added: library sync notification */
+    fun library(ctx: Context, step: String): Notification {
+        val open = Intent(ctx, LibraryActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return builder(ctx, SCAN, step)
+            .setContentIntent(PendingIntent.getActivity(ctx, 1, open, flags))
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(0, 0, true)
+            .build()
+    }
+
+    fun updateLibrary(ctx: Context, step: String) = manager(ctx).notify(ID_LIBRARY, library(ctx, step))
 
     fun updateScan(ctx: Context, done: Int, total: Int) = manager(ctx).notify(ID_SCAN, scan(ctx, done, total))
 }

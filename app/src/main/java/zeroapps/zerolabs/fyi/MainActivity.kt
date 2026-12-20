@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import zeroapps.zerolabs.fyi.play.LibraryStore
 
 class MainActivity : Activity() {
     internal lateinit var prefs: Prefs
@@ -55,6 +56,12 @@ class MainActivity : Activity() {
     internal var installed: List<AppInfo>? = null
         private set
     private var filter: Source? = null
+    /* [ZeroLabs] 2026-12-19 11:29 PM - added: filter by the Play library */
+    /** Apps that the Google account owns on Play; empty when the library was never synced. */
+    private var owned: Set<String> = emptySet()
+    /** true: only apps that are owned on Play, false: only the others, null: all. */
+    private var ownedFilter: Boolean? = null
+    private var libraryRead = false
     /** Выбор нескольких приложений (долгое нажатие на строку): отмеченные пакеты. */
     private val selected = LinkedHashSet<String>()
     private val selecting get() = selected.isNotEmpty()
@@ -83,6 +90,28 @@ class MainActivity : Activity() {
         Rescan.ensure(this)
     }
 
+    /* [ZeroLabs] 2026-12-19 11:03 PM - added: shared card for one app */
+    private fun showCard(app: AppInfo) {
+        val code = if (app.versionCode > 0) " (${app.versionCode})" else ""
+        val showInstaller = app.installer.isNotEmpty() && app.source != Source.OTHER
+        val updated = app.lastUpdate > app.firstInstall + 60_000
+        AppCard.show(this, CardSubject(
+            id = app.pkg,
+            title = app.label,
+            subtitle = app.pkg,
+            info = listOf(
+                R.string.d_source to sources.of(app),
+                R.string.d_installer to if (showInstaller) app.installer else "",
+                R.string.d_version to (app.versionName + code).trim(),
+                R.string.d_installed to dateText(app.firstInstall),
+                R.string.d_updated to if (updated) dateText(app.lastUpdate) else "",
+                R.string.d_type to if (app.system) getString(R.string.d_system) else "",
+            ),
+            openStore = { Store.open(this, app) },
+        ), changed = { refresh() })
+    }
+
+    internal fun openLibrary() = startActivity(Intent(this, LibraryActivity::class.java))
     internal fun openLog() = startActivity(Intent(this, LogActivity::class.java))
 
     // ---------- состояние при пересоздании экрана (поворот, язык, системная тема, нехватка памяти) ----------
@@ -92,6 +121,7 @@ class MainActivity : Activity() {
         outState.putString("query", query)
         outState.putBoolean("searchOpen", searchOpen)
         outState.putString("filter", filter?.name)
+        outState.putString("ownedFilter", ownedFilter?.toString())
         outState.putStringArrayList("selected", ArrayList(selected))
     }
 
@@ -100,6 +130,7 @@ class MainActivity : Activity() {
         query = b.getString("query").orEmpty()
         searchOpen = b.getBoolean("searchOpen")
         filter = b.getString("filter")?.let { n -> Source.entries.firstOrNull { it.name == n } }
+        ownedFilter = b.getString("ownedFilter")?.toBooleanStrictOrNull()
         selected.addAll(b.getStringArrayList("selected").orEmpty())
     }
 
@@ -119,8 +150,8 @@ class MainActivity : Activity() {
         searchBox = findViewById(R.id.searchBox)
         searchField = findViewById(R.id.searchField)
         val barFill = Ui.withAlpha(Ui.mix(Ui.base, Ui.surface, 0.6f), 0.9f)
-        findViewById<View>(R.id.bar).background = GlassDrawable(this, 32f, barFill)
-        searchBox.background = GlassDrawable(this, 26f, barFill)
+        findViewById<View>(R.id.bar).background = GlassDrawable(this, 24f, barFill)
+        searchBox.background = GlassDrawable(this, 23f, barFill)
         topScrim.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Ui.withAlpha(Ui.base, 0.94f), Ui.withAlpha(Ui.base, 0.7f), Ui.withAlpha(Ui.base, 0f)))
@@ -134,7 +165,7 @@ class MainActivity : Activity() {
             val r = parent.getItemAtPosition(pos) as? Row ?: return@setOnItemClickListener
             if (selecting) { toggleSelected(r.app.pkg); return@setOnItemClickListener }
             Haptics.play(Haptics.Kind.TAP)
-            DetailsDialog.show(this, r, sources.of(r.app))
+            showCard(r.app)
         }
         // долгое нажатие — выбор нескольких приложений
         list.setOnItemLongClickListener { parent, _, pos, _ ->
@@ -210,7 +241,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 top = bars.top; insetBottom = bars.bottom
-                topBar.setPadding(dp(12f) + bars.left, bars.top + dp(8f), dp(12f) + bars.right, 0)
+                topBar.setPadding(dp(12f) + bars.left, bars.top + dp(4f), dp(12f) + bars.right, 0)
                 list.setPadding(bars.left, list.paddingTop, bars.right, list.paddingBottom)
             } else {
                 top = ins.systemWindowInsetTop; insetBottom = ins.systemWindowInsetBottom
@@ -245,7 +276,7 @@ class MainActivity : Activity() {
         val toggleSearch = View.OnClickListener { showSearch(searchBox.visibility != View.VISIBLE) }
         findViewById<View>(R.id.bar).apply {
             setOnClickListener(toggleSearch)
-            foreground = Ui.ripple(this@MainActivity, 32f)
+            foreground = Ui.ripple(this@MainActivity, 24f)
         }
         findViewById<TextView>(R.id.title).setOnClickListener(toggleSearch)
         findViewById<View>(R.id.btnSearch).setOnClickListener { showSearch(searchBox.visibility != View.VISIBLE) }
@@ -333,9 +364,12 @@ class MainActivity : Activity() {
             /* [ZeroLabs] 2026-12-19 9:55 PM - edited: the event log replaces History */
             // Finds changes that no broadcast reported, for example while Android had stopped the app.
             Notifier.show(this, EventLog.sync(this))
+            val library = LibraryStore.ownedApps(this)
             main.post {
                 if (isDestroyed) return@post
                 installed = apps
+                owned = library
+                libraryRead = true
                 sources.clear()
                 Icons.forgetMissing()
                 render()
@@ -378,15 +412,14 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(40f), dp(40f)))
         selBar.addView(head)
         val row = LinearLayout(this).apply { isBaselineAligned = false }
-        fun act(label: String, filled: Boolean, block: () -> Unit) = button(label, filled, block).also {
-            row.addView(it, LinearLayout.LayoutParams(0, dp(42f), 1f).apply { if (row.childCount > 0) leftMargin = dp(8f) })
-        }
-        act(getString(R.string.sel_all), false) {
+        fun act(label: String, color: Int, block: () -> Unit) =
+            row.addView(textButton(label, color, block), LinearLayout.LayoutParams(0, dp(42f), 1f))
+        act(getString(R.string.sel_all), Ui.primary) {
             selected.addAll(shownApps.map { it.pkg }); render()
         }
         /* [ZeroLabs] 2026-12-19 9:41 PM - removed: leave-out button */
-        act(getString(R.string.sel_share), false) { shareSelected() }
-        act(getString(R.string.sel_uninstall), true) { uninstallSelected() }
+        act(getString(R.string.sel_share), Ui.primary) { shareSelected() }
+        act(getString(R.string.sel_uninstall), Ui.HOT) { uninstallSelected() }
         selBar.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
         root.addView(selBar, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             leftMargin = dp(12f); rightMargin = dp(12f); bottomMargin = insetBottom + dp(12f)
@@ -416,7 +449,7 @@ class MainActivity : Activity() {
         val apps = AppSort.sorted(selectedApps())
         if (apps.isEmpty()) return
         val text = apps.joinToString("\n") { a ->
-            val note = NoteStore.get(this, a.pkg)
+            val note = NoteStore.newest(this, a.pkg)
             "• ${a.label} — ${a.pkg} — ${sources.of(a)}" +
                 (if (note.isNotEmpty()) " — $note" else "")
         }
@@ -473,11 +506,12 @@ class MainActivity : Activity() {
         // при поиске фильтры не видны — ищем среди всех
         if (!searching) {
             filter?.let { f -> shown = shown.filter { it.source == f } }
+            ownedFilter?.let { wanted -> shown = shown.filter { (it.pkg in owned) == wanted } }
         }
         if (query.isNotEmpty()) {
             val q = query.lowercase()
             // ищем и по названию, и по пакету, и по своим заметкам
-            shown = shown.filter { model.matches(it, q) { NoteStore.get(this, it.pkg) } }
+            shown = shown.filter { model.matches(it, q) { NoteStore.searchText(this, it.pkg) } }
         }
         shownApps = shown
         // отмеченные, которых больше нет, из выбора убираем
@@ -491,7 +525,7 @@ class MainActivity : Activity() {
             val s = AppSort.section(a.label)
             if (s != section) { section = s; items += s }
             items += Row(a, sources.of(a), dateText(a.firstInstall), selected = a.pkg in selected,
-                note = NoteStore.get(this, a.pkg))
+                note = NoteStore.newest(this, a.pkg))
         }
         // Expressive: строки одной буквы — общая группа (первая и последняя — с крупными углами)
         for (i in items.indices) {
@@ -510,23 +544,6 @@ class MainActivity : Activity() {
 
     private fun text(size: Float, color: Int, face: android.graphics.Typeface = Ui.regular) = TextView(this).apply {
         textSize = size; setTextColor(color); typeface = face; setLineSpacing(0f, 1.1f)
-    }
-
-    private fun button(label: String, filled: Boolean, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = if (Ui.EXPRESSIVE) 15f else 14f
-        typeface = Ui.medium
-        gravity = Gravity.CENTER
-        setPadding(dp(14f), 0, dp(14f), 0)
-        // одна строка: если не влезает — шрифт уменьшается, а не переносится и обрезается
-        maxLines = 1
-        setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        setTextColor(if (filled) Ui.ON_ACCENT else Ui.primary)
-        background = if (filled) Ui.pill(this@MainActivity, Ui.primary)
-        else Ui.pill(this@MainActivity, Ui.withAlpha(Ui.primary, 0.12f), Ui.withAlpha(Ui.primary, 0.35f))
-        foreground = Ui.ripple(this@MainActivity, 100f)
-        setOnClickListener { onClick() }
-        Haptics.onClick(this)
     }
 
     /* [ZeroLabs] 2026-12-19 9:41 PM - edited: summary without save and restore */
@@ -559,8 +576,13 @@ class MainActivity : Activity() {
             text = top + rest
             setPadding(0, dp(2f), 0, 0)
         })
-        val log = button(getString(R.string.log_title), true) { openLog() }
-        summary.addView(log, LinearLayout.LayoutParams(-1, dp(Ui.buttonDp)).apply { topMargin = dp(14f) })
+        /* [ZeroLabs] 2026-12-19 11:22 PM - edited: outlined buttons with icons */
+        val links = LinearLayout(this)
+        val log = outlineButton(getString(R.string.log_title), R.drawable.ic_event_log) { openLog() }
+        val library = outlineButton(getString(R.string.lib_title), R.drawable.ic_play_library) { openLibrary() }
+        links.addView(log, LinearLayout.LayoutParams(0, dp(42f), 1f).apply { rightMargin = dp(12f) })
+        links.addView(library, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        summary.addView(links, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14f) })
     }
 
     private fun renderChips(apps: List<AppInfo>) {
@@ -568,37 +590,28 @@ class MainActivity : Activity() {
         if (apps.isEmpty()) return
         val counts = apps.groupingBy { it.source }.eachCount().entries.sortedByDescending { it.value }
         if (filter != null && counts.none { it.key == filter }) filter = null
-        fun chip(label: String, sel: Boolean, dot: Int?, onClick: () -> Unit) = chipsBox.addView(TextView(this).apply {
-            text = label
-            Help.attach(this, label.substringBefore(" · "), getString(if (dot == null) R.string.h_chip_all else R.string.h_chip))
-            textSize = 13.5f
-            typeface = Ui.medium
-            gravity = Gravity.CENTER
-            setPadding(dp(if (dot != null) 12f else 16f), 0, dp(16f), 0)
-            if (Ui.EXPRESSIVE) {
-                // выбранный — капсула вторичного тона с галочкой, остальные — скруглённые прямоугольники
-                if (sel) text = "✓  $label"
-                setTextColor(if (sel) Ui.onSecondaryContainer else Ui.TEXT)
-                background = if (sel) Expressive.pill(this@MainActivity, Ui.secondaryContainer, 100f)
-                else Ui.pill(this@MainActivity, Ui.surfaceContainer, Ui.ink(0x26), 12f)
-            } else {
-                setTextColor(if (sel) Ui.ON_ACCENT else Ui.TEXT)
-                background = if (sel) Ui.pill(this@MainActivity, Ui.primary) else Ui.pill(this@MainActivity, Ui.card, Ui.ink(0x33))
+        // The user signed out of the library. Before the list is read, the library is not known yet.
+        if (installed != null && libraryRead && owned.isEmpty()) ownedFilter = null
+        fun chip(label: String, sel: Boolean, dot: Int?, onClick: () -> Unit) {
+            val option = optionLabel(label, sel, dot, onClick)
+            Help.attach(option, label.substringBefore(" · "), getString(if (dot == null) R.string.h_chip_play else R.string.h_chip))
+            chipsBox.addView(option, optionParams())
+        }
+        chip(getString(R.string.all) + " · " + apps.size, filter == null && ownedFilter == null, null) {
+            filter = null
+            ownedFilter = null
+            render()
+        }
+        if (owned.isNotEmpty()) {
+            val count = apps.count { it.pkg in owned }
+            chip(getString(R.string.owned_chip) + " · " + count, ownedFilter == true, null) {
+                ownedFilter = if (ownedFilter == true) null else true
+                render()
             }
-            foreground = Ui.ripple(this@MainActivity, 100f)
-            if (dot != null) {
-                val d = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(dot); setSize(dp(8f), dp(8f))
-                }
-                setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null)
-                compoundDrawablePadding = dp(8f)
+            chip(getString(R.string.not_owned_chip) + " · " + (apps.size - count), ownedFilter == false, null) {
+                ownedFilter = if (ownedFilter == false) null else false
+                render()
             }
-            setOnClickListener { onClick() }
-            Haptics.onClick(this, Haptics.Kind.TICK)
-        }, LinearLayout.LayoutParams(-2, dp(if (Ui.EXPRESSIVE) 40f else 36f)).apply { rightMargin = dp(8f) })
-        chip(getString(R.string.all) + " · " + apps.size, filter == null, null) {
-            filter = null; render()
         }
         for ((src, count) in counts) {
             chip(getString(src.title) + " · " + count, filter == src, src.color) {

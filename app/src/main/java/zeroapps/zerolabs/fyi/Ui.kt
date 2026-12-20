@@ -16,8 +16,6 @@ import zeroapps.zerolabs.fyi.uikit.M3Surface
 object Ui {
     /** Material 3 Expressive: тональные поверхности, крупные формы. */
     const val EXPRESSIVE = true
-    /** Высота кнопок: крупнее в Expressive — по исследованию Google по ним быстрее попадают. */
-    val buttonDp get() = if (EXPRESSIVE) 52f else 44f
 
     val primary get() = M3.primary
     val secondary get() = M3.secondary

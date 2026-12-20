@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.Layout
 import android.util.TypedValue
 import android.widget.TextView
 
@@ -40,7 +41,9 @@ class FitTextView(ctx: Context, private val maxSizeSp: Float) : TextView(ctx) {
         if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
             // One pixel of reserve, because the measured width is rounded.
-            val scale = FitText.scale(paint, text.toString(), (available - 1).coerceAtLeast(1).toFloat())
+            val width = (available - 1).coerceAtLeast(1)
+            // Not paint.measureText: parts of the text can have their own typeface, which changes the width.
+            val scale = width / Layout.getDesiredWidth(text, paint).coerceAtLeast(1f)
             if (scale < 1f) setTextSize(TypedValue.COMPLEX_UNIT_PX, full * scale)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

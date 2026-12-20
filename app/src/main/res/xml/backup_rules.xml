@@ -2,4 +2,5 @@
 <!-- Android 11 и ниже: всё, кроме вида (тема, прозрачность) — после переустановки он по умолчанию -->
 <full-backup-content>
     <exclude domain="sharedpref" path="ui.xml" />
+    <exclude domain="sharedpref" path="play.xml" />
 </full-backup-content>

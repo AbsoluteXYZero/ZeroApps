@@ -53,6 +53,7 @@ internal fun MainActivity.showMenu(anchor: View) {
         }
     }, LinearLayout.LayoutParams(-1, -2))
     item(R.string.log_title, R.string.h_log) { openLog() }
+    item(R.string.lib_title, R.string.h_library) { openLibrary() }
     item(R.string.rs_title, R.string.h_rescan) { Rescan.showDialog(this) }
     item(R.string.theme, R.string.h_theme) { themeDialog() }
     item(R.string.haptics, R.string.h_haptics) { hapticsDialog() }

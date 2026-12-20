@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -15,16 +16,15 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -35,11 +35,19 @@ import zeroapps.zerolabs.fyi.uikit.Haptics
 
 /** The event log: installs, updates and removals by day, with search, type filters and the full scan. */
 class LogActivity : Activity() {
+    companion object {
+        /** Show only the history of this package. */
+        const val EXTRA_PACKAGE = "package"
+    }
+
     private val io = Executors.newSingleThreadExecutor()
     private val sources = SourceNames(this)
     private var events: List<LogEvent>? = null
     private var filter: EventType? = null
     private var query = ""
+
+    /** Set while the screen shows the history of one app. A change of the search text ends it. */
+    private var historyOf = ""
 
     private lateinit var chips: LinearLayout
     private lateinit var list: ListView
@@ -58,20 +66,19 @@ class LogActivity : Activity() {
     private fun dp(v: Float) = Ui.dp(this, v).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val theme = Prefs(this).theme()
-        Kit.init(this)
-        if (!Ui.isCurrent(this, theme)) Ui.apply(this, theme)
-        setTheme(if (Ui.light) R.style.AppTheme_Light else R.style.AppTheme)
+        applyAppTheme()
         super.onCreate(savedInstanceState)
-        query = savedInstanceState?.getString("query").orEmpty()
+        historyOf = savedInstanceState?.getString("historyOf") ?: intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
+        query = savedInstanceState?.getString("query") ?: historyOf
         filter = EventType.entries.firstOrNull { it.name == savedInstanceState?.getString("filter") }
-        setupWindow()
+        setupEdgeToEdge()
         setContentView(buildScreen())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("query", query)
+        outState.putString("historyOf", historyOf)
         outState.putString("filter", filter?.name)
     }
 
@@ -96,7 +103,7 @@ class LogActivity : Activity() {
 
     private fun load() {
         io.execute {
-            val loaded = EventLog.all(this)
+            val loaded = EventLog.all(this, pkg = historyOf)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 events = loaded
@@ -107,23 +114,13 @@ class LogActivity : Activity() {
 
     // ---------- screen ----------
 
-    private fun setupWindow() {
-        window.setBackgroundDrawable(if (Ui.aurora) AuroraDrawable() else ColorDrawable(Ui.base))
-        window.setDecorFitsSystemWindows(false)
-        window.isNavigationBarContrastEnforced = false
-        window.isStatusBarContrastEnforced = false
-        val lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.decorView.windowInsetsController?.setSystemBarsAppearance(if (Ui.light) lightBars else 0, lightBars)
-    }
-
     private fun buildScreen(): View {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(buildBar())
         root.addView(buildSearch(), LinearLayout.LayoutParams(-1, dp(48f)).apply {
             leftMargin = dp(16f); rightMargin = dp(16f); topMargin = dp(6f)
         })
-        chips = LinearLayout(this).apply { setPadding(dp(16f), dp(10f), dp(8f), dp(6f)) }
+        chips = LinearLayout(this).apply { setPadding(dp(12f), dp(6f), dp(8f), dp(2f)) }
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
 
         scanBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -158,38 +155,8 @@ class LogActivity : Activity() {
     }
 
     private fun buildBar(): View {
-        val bar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8f), dp(8f), dp(8f), 0)
-        }
-        bar.addView(TextView(this).apply {
-            text = "←"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(Ui.TEXT)
-            contentDescription = getString(R.string.back)
-            background = Ui.ripple(this@LogActivity, 100f)
-            setOnClickListener { finish() }
-        }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
-        bar.addView(FitTextView(this, 22f).apply {
-            setText(R.string.log_title)
-            typeface = Ui.medium
-            setTextColor(Ui.TEXT)
-            setPadding(dp(4f), 0, dp(8f), 0)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        scanButton = TextView(this).apply {
-            setText(R.string.scan_now)
-            textSize = 14f
-            typeface = Ui.medium
-            gravity = Gravity.CENTER
-            maxLines = 1
-            setTextColor(Ui.primary)
-            setPadding(dp(16f), 0, dp(16f), 0)
-            background = Ui.pill(this@LogActivity, Ui.withAlpha(Ui.primary, 0.12f), Ui.withAlpha(Ui.primary, 0.3f))
-            foreground = Ui.ripple(this@LogActivity, 100f)
-            setOnClickListener { ScanService.fullScan(this@LogActivity, manual = true) }
-            Haptics.onClick(this)
-        }
+        val bar = titleBar(R.string.log_title)
+        scanButton = textButton(getString(R.string.scan_now)) { ScanService.fullScan(this, manual = true) }
         bar.addView(scanButton, LinearLayout.LayoutParams(-2, dp(40f)))
         bar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_more)
@@ -217,6 +184,7 @@ class LogActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString().orEmpty().trim()
+                if (query != historyOf) historyOf = ""
                 render()
             }
         })
@@ -249,7 +217,9 @@ class LogActivity : Activity() {
             adapter.show(listOf(getString(R.string.loading)))
             return
         }
-        val found = all.filter { EventRules.matches(it, query) }
+        // The history compares the whole package name: "com.app" must not show "com.app.pro".
+        val found = if (historyOf.isNotEmpty()) all.filter { it.pkg == historyOf }
+        else all.filter { EventRules.matches(it, query) }
         renderChips(found)
         val type = filter
         val shown = if (type == null) found else found.filter { it.type == type }
@@ -274,23 +244,10 @@ class LogActivity : Activity() {
     }
 
     private fun addChip(title: String, count: Int, type: EventType?) {
-        val selected = filter == type
-        chips.addView(TextView(this).apply {
-            text = "$title · $count"
-            textSize = 13.5f
-            typeface = Ui.medium
-            gravity = Gravity.CENTER
-            setPadding(dp(16f), 0, dp(16f), 0)
-            setTextColor(if (selected) Ui.onSecondaryContainer else Ui.TEXT)
-            background = if (selected) Ui.pill(this@LogActivity, Ui.secondaryContainer)
-            else Ui.pill(this@LogActivity, Ui.surfaceContainer, Ui.ink(0x26), 12f)
-            foreground = Ui.ripple(this@LogActivity, 100f)
-            setOnClickListener {
-                filter = type
-                render()
-            }
-            Haptics.onClick(this, Haptics.Kind.TICK)
-        }, LinearLayout.LayoutParams(-2, dp(38f)).apply { rightMargin = dp(8f) })
+        chips.addView(optionLabel("$title · $count", selected = filter == type) {
+            filter = type
+            render()
+        }, optionParams())
     }
 
     private fun colorOf(type: EventType) = when (type) {
@@ -336,84 +293,99 @@ class LogActivity : Activity() {
         }
     }
 
+    /* [ZeroLabs] 2026-12-19 11:35 PM - edited: event mark on the app icon */
+    private fun markOf(type: EventType) = when (type) {
+        EventType.INSTALLED -> R.drawable.ic_mark_installed
+        EventType.UPDATED -> R.drawable.ic_mark_updated
+        EventType.REMOVED -> R.drawable.ic_mark_removed
+    }
+
     private inner class EventView : LinearLayout(this@LogActivity) {
         private val icon = ImageView(context)
-        private val name = FitTextView(context, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
-        private val details = FitTextView(context, 13f).apply { setTextColor(Ui.TEXT2) }
-        private val badge = TextView(context).apply {
-            textSize = 12f
-            typeface = Ui.medium
-            maxLines = 1
-            setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        private val markCircle = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            // A border in the background color separates the mark from the app icon.
+            setStroke(dp(2.5f), Ui.base)
         }
+        private val mark = ImageView(context).apply {
+            background = markCircle
+            setPadding(dp(5.5f), dp(5.5f), dp(5.5f), dp(5.5f))
+            imageTintList = ColorStateList.valueOf(Ui.base)
+        }
+        private val name = FitTextView(context, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
+        private val time = TextView(context).apply { textSize = 12.5f; maxLines = 1; setTextColor(Ui.TEXT3) }
+        private val type = TextView(context).apply { textSize = 13f; maxLines = 1; typeface = Ui.medium }
+        private val details = FitTextView(context, 13f).apply { setTextColor(Ui.TEXT2) }
 
         init {
             gravity = Gravity.CENTER_VERTICAL
             background = Ui.ripple(context, 18f)
             setPadding(dp(20f), dp(8f), dp(20f), dp(8f))
-            addView(icon, LayoutParams(dp(40f), dp(40f)))
+            val picture = FrameLayout(context).apply {
+                addView(icon, FrameLayout.LayoutParams(dp(42f), dp(42f), Gravity.TOP or Gravity.START))
+                addView(mark, FrameLayout.LayoutParams(dp(22f), dp(22f), Gravity.BOTTOM or Gravity.END))
+            }
+            addView(picture, LayoutParams(dp(48f), dp(48f)))
+            val firstLine = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(name, LayoutParams(0, -2, 1f))
+                addView(time, LayoutParams(-2, -2).apply { leftMargin = dp(10f) })
+            }
+            /* [ZeroLabs] 2026-12-19 11:37 PM - edited: version and source under the time */
+            val rightSide = FrameLayout(context).apply {
+                addView(details, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+            }
+            val secondLine = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(type)
+                addView(rightSide, LayoutParams(0, -2, 1f).apply { leftMargin = dp(10f) })
+            }
             val texts = LinearLayout(context).apply {
                 orientation = VERTICAL
-                setPadding(dp(14f), 0, dp(10f), 0)
-                addView(name)
-                addView(details)
+                setPadding(dp(12f), 0, 0, 0)
+                addView(firstLine)
+                addView(secondLine)
             }
             addView(texts, LayoutParams(0, -2, 1f))
-            addView(badge)
         }
 
         fun show(event: LogEvent) {
+            val color = colorOf(event.type)
             val installed = event.type != EventType.REMOVED || Apps.isInstalled(context, event.pkg)
-            val bitmap = if (installed) Icons.get(context, event.pkg, dp(40f)) { adapter.notifyDataSetChanged() } else null
+            val bitmap = if (installed) Icons.get(context, event.pkg, dp(42f)) { adapter.notifyDataSetChanged() } else null
             icon.setImageBitmap(bitmap)
-            icon.background = if (bitmap == null) Ui.pill(context, Ui.withAlpha(colorOf(event.type), 0.25f)) else null
+            icon.background = if (bitmap == null) Ui.pill(context, Ui.withAlpha(color, 0.25f), radiusDp = 12f) else null
+            markCircle.setColor(color)
+            mark.setImageResource(markOf(event.type))
 
             name.text = event.label
-            val time = timeFormat.format(Date(event.time))
-            details.text = listOf(time, versionText(event), sources.of(event)).filter { it.isNotEmpty() }.joinToString(" · ")
-
-            val color = colorOf(event.type)
-            badge.setText(event.type.title)
-            badge.setTextColor(color)
-            badge.background = Ui.pill(context, Ui.withAlpha(color, 0.16f))
+            time.text = timeFormat.format(Date(event.time))
+            type.setText(event.type.title)
+            type.setTextColor(color)
+            details.text = listOf(versionText(event), sources.of(event)).filter { it.isNotEmpty() }.joinToString(" · ")
         }
     }
 
     // ---------- dialogs ----------
 
     private fun showDetails(event: LogEvent) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24f), dp(22f), dp(24f), 0)
-        }
-        box.addView(FitTextView(this, 20f).apply {
-            text = event.label
-            typeface = Ui.medium
-            setTextColor(Ui.TEXT)
-        })
-        fun line(title: Int, value: String) {
-            if (value.isEmpty()) return
-            box.addView(TextView(this).apply {
-                setText(title)
-                textSize = 12.5f
-                setTextColor(Ui.TEXT3)
-                setPadding(0, dp(8f), 0, 0)
-            })
-            box.addView(FitTextView(this, 15f).apply { text = value; setTextColor(Ui.TEXT) })
-        }
         val date = Date(event.time)
         val version = versionText(event) + if (event.versionCode > 0) " (${event.versionCode})" else ""
-        line(R.string.log_event, getString(event.type.title))
-        line(R.string.log_time, dayFormat.format(date) + ", " + timeFormat.format(date))
-        line(R.string.d_version, version.trim())
-        line(R.string.d_source, sources.of(event))
-        line(R.string.log_package, event.pkg)
-
-        val builder = AlertDialog.Builder(this)
-            .setView(ScrollView(this).apply { addView(box) })
-            .setNegativeButton(R.string.close, null)
-        if (event.hashes.known) builder.setPositiveButton(R.string.log_copy_hash) { _, _ -> pickHash(event) }
-        Ui.glassDialog(builder.show())
+        val app = AppInfo(event.label, event.pkg, installer = event.installer, initiator = event.initiator, system = event.system)
+        AppCard.show(this, CardSubject(
+            id = event.pkg,
+            title = event.label,
+            subtitle = event.pkg,
+            info = listOf(
+                R.string.log_event to getString(event.type.title),
+                R.string.log_time to dayFormat.format(date) + ", " + timeFormat.format(date),
+                R.string.d_version to version.trim(),
+                R.string.d_source to sources.of(event),
+            ),
+            openStore = { Store.open(this, app) },
+            extra = if (event.hashes.known) (R.string.log_copy_hash to { pickHash(event) }) else null,
+            offerHistory = historyOf != event.pkg,
+        ))
     }
 
     private fun pickHash(event: LogEvent) {

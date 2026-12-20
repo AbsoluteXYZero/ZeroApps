@@ -71,12 +71,20 @@ object EventLog {
 
     // ---------- reading ----------
 
-    /** Log entries, newest first. System apps that were there from the start are left out: they are not events. */
+    /**
+     * Log entries, newest first. System apps that were there from the start are left out, because they are not events.
+     * The history of [pkg] is always complete.
+     */
     @Synchronized
-    fun all(ctx: Context): List<LogEvent> {
+    fun all(ctx: Context, pkg: String = ""): List<LogEvent> {
         seedIfEmpty(ctx)
-        return read(db(ctx).rawQuery("SELECT * FROM events WHERE NOT (seed = 1 AND system = 1) ORDER BY time DESC, id DESC", null))
+        val sql = "SELECT * FROM events WHERE NOT (seed = 1 AND system = 1) OR pkg = ? ORDER BY time DESC, id DESC"
+        return read(db(ctx).rawQuery(sql, arrayOf(pkg)))
     }
+
+    /** The newest entry of a package, which has its last known version. */
+    @Synchronized
+    fun lastKnown(ctx: Context, pkg: String): LogEvent? = newest(ctx, pkg)
 
     private fun newest(ctx: Context, pkg: String): LogEvent? =
         read(db(ctx).rawQuery("SELECT * FROM events WHERE pkg = ? ORDER BY id DESC LIMIT 1", arrayOf(pkg))).firstOrNull()

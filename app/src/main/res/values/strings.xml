@@ -5,7 +5,6 @@
     <string name="translucency">Transparency</string>
     <string name="h_search">Tap anywhere on the bar to search by name, package and your notes. The summary and filters hide while searching.</string>
     <string name="h_more">Menu: event log, background rescan, theme, vibration, system apps, about.</string>
-    <string name="h_chip_all">Show all apps, no filter.</string>
     <string name="h_chip">Show only apps from this source. Tap again to clear the filter.</string>
     <string name="h_summary_t">Summary</string>
     <string name="h_summary">How many apps and where they came from. Long-press a list row to select several apps.</string>
@@ -13,11 +12,6 @@
     <string name="h_haptics">Vibration strength and method; choosing plays a sample.</string>
     <string name="h_system">Whether system apps are shown in the list. The menu stays open.</string>
     <string name="h_about">App version, source code link and licence.</string>
-    <string name="h_open">Launch this app.</string>
-    <string name="h_store">Open the app\'s page where it was installed from: Google Play, F-Droid, RuStore… Without a store — a web search.</string>
-    <string name="h_sys_settings">The system app info: permissions, storage, force stop, uninstall.</string>
-    <string name="h_uninstall">Uninstall the app — Android will ask to confirm.</string>
-    <string name="h_copy">Copy the package name, e.g. for a search or a link.</string>
     <string name="search_hint">Name or package</string>
     <string name="more">More</string>
     <string name="close">Close</string>
@@ -86,8 +80,6 @@
     <string name="hap_how_primitives">The level sets the strength of each click.</string>
     <string name="hap_how_simple">A short pulse; the level sets its strength.</string>
     <string name="hap_how_simple_fixed">A short pulse of a fixed strength — this phone cannot change it.</string>
-    <string name="note_section">Note</string>
-    <string name="note_empty">Add a note: why you need the app, which account it uses</string>
     <string name="note_hint">For example: which account it uses, or which settings to change</string>
     <string name="sel_count">Selected: %d</string>
     <string name="sel_all">All</string>
@@ -150,4 +142,81 @@
     </plurals>
     <string name="rs_no_change">Notify when nothing changed</string>
     <string name="h_rescan">An optional full scan on a schedule, as a backup.</string>
+
+    <!-- [ZeroLabs] 2026-12-19 10:11 PM - added: Play library -->
+    <string name="lib_title">Play library</string>
+    <string name="lib_sync">Sync</string>
+    <string name="lib_sign_in">Choose Google account</string>
+    <string name="lib_sign_out">Sign out</string>
+    <string name="lib_sign_out_text">This removes the library from Zero Apps. Your Google account on the phone does not change.</string>
+    <string name="lib_intro">Choose the Google account whose library you want to see. The first time, Zero Apps registers with Google Play as a device.</string>
+    <string name="lib_step_connect">Connecting to Google Play</string>
+    <string name="lib_step_list">Reading the list of owned items</string>
+    <string name="lib_step_names">Reading app names: %1$d / %2$d</string>
+    <string name="h_library">Every app, game, movie, TV item and book that your Google account owns.</string>
+    <string name="kind_app">App</string>
+    <string name="kind_game">Game</string>
+    <string name="kind_movie">Movie</string>
+    <string name="kind_season">TV season</string>
+    <string name="kind_episode">TV episode</string>
+    <string name="kind_book">Book</string>
+
+    <!-- [ZeroLabs] 2026-12-19 10:23 PM - added: full Play library screen -->
+    <string name="lib_step_purchases">Reading the purchase history</string>
+    <string name="lib_step_single">Reading other names: %1$d / %2$d</string>
+    <string name="lib_step_media">Reading movie and TV names: %1$d / %2$d</string>
+    <string name="lib_search">Name, creator or package</string>
+    <string name="lib_switch">Change account</string>
+    <string name="lib_last_sync">Last sync: %s</string>
+    <string name="lib_loading">Loading your library</string>
+    <string name="lib_empty">The library is empty. Tap Sync.</string>
+    <string name="lib_totals">%1$d items · %2$d paid · %3$d free</string>
+    <string name="lib_spent">%s spent</string>
+    <string name="lib_sort">Sort by</string>
+    <string name="lib_types">Types</string>
+    <string name="lib_types_some">Types (%d)</string>
+    <string name="lib_paid">Paid</string>
+    <string name="lib_free">Free</string>
+    <string name="lib_installed">Installed</string>
+    <string name="lib_not_installed">Not installed</string>
+    <string name="lib_acquired">Added</string>
+    <string name="lib_last_purchase">Last purchase</string>
+    <string name="lib_purchases">Purchases</string>
+    <string name="lib_price">Price</string>
+    <string name="lib_store">Google Play</string>
+    <string name="lib_gone">No longer available</string>
+    <string name="lib_id">Id</string>
+    <string name="lib_copy_title">Copy name</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_last_purchased">Last purchased</string>
+    <string name="sort_title">Name A to Z</string>
+    <string name="sort_title_reversed">Name Z to A</string>
+    <string name="sort_creator">Creator</string>
+    <string name="sort_price">Price</string>
+    <string name="sort_most_purchases">Most purchases</string>
+    <string name="kind_in_app">In-app item</string>
+    <string name="kind_subscription">Subscription</string>
+    <string name="kind_top_up">Top-up</string>
+    <string name="kind_credit">Play credit</string>
+    <string name="kind_points">Play Points</string>
+    <string name="kind_voucher">Voucher</string>
+    <string name="kind_other">Other</string>
+
+    <!-- [ZeroLabs] 2026-12-19 11:03 PM - added: shared app card and version notes -->
+    <string name="notes">Notes</string>
+    <string name="note_version">Version %s</string>
+    <string name="note_no_version">No version</string>
+    <string name="note_add">+ Add a note</string>
+    <string name="note_add_version">+ Add a note for version %s</string>
+    <string name="app_history">App history</string>
+
+    <!-- [ZeroLabs] 2026-12-19 11:29 PM - added: Play library details and filter -->
+    <string name="card_owned">Owned on Play</string>
+    <string name="card_since">Since %s</string>
+    <string name="card_yes">Yes</string>
+    <string name="card_not_owned">No</string>
+    <string name="owned_chip">Owned on Play</string>
+    <string name="not_owned_chip">Not owned on Play</string>
+    <string name="h_chip_play">Show all apps, or only the apps that your Google account owns or does not own on Play. You can combine it with a source.</string>
 </resources>
