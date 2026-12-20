@@ -27,57 +27,18 @@ Based on [AppShelf](https://github.com/Xtratter/appshelf) 1.38.3, commit `923235
 
 <p align="center"><img src="docs/screenshots/app-list.jpg" width="260" alt="The app list with the summary card, the slider and the filter chips"></p>
 
-The main screen shows all installed apps in alphabetical groups. Each row shows:
+The main screen shows all installed apps, with their version, install date and source. The summary card shows the number of apps and the most common sources.
 
-- The icon, the name and the package name.
-- The version and the install date.
-- The source.
+**Sources:** Google Play, F-Droid, Aurora Store, Obtainium, Galaxy Store, AppGallery, Amazon Appstore, GetApps, RuStore, APK file, Preinstalled, and other installers by name.
 
-**Summary card:** shows the number of apps and the most common sources. Its two buttons open the Event log and the Play library.
+**Search:** finds names, package names and notes.
 
-**Sources:** Zero Apps shows which app installed each app.
-
-| Source | Meaning |
-|---|---|
-| A store name | Google Play, F-Droid and its clients, Aurora Store, Obtainium, Galaxy Store, AppGallery, Amazon Appstore, GetApps or RuStore installed the app. |
-| APK | The app came from an APK file. "APK · via Chrome" also names the app that opened the file. |
-| Preinstalled | The phone maker installed the app, and you can remove it. |
-| Other installer | An installer that is not in this list. The row shows its name. |
-| Unknown | Android has no record of the installer. |
-
-**Search:** tap the bar at the top. The search finds names, package names and notes.
-
-**Selection:** long-press a row to select several apps. Then do one of these:
-
-- Share the list as text, with your notes.
-- Uninstall the apps. Android asks you to confirm each one.
-
-**Fast scroll:** drag the right edge of the list to move through it quickly. Only the outer edge does this, so a normal scroll does not jump.
+**Selection:** long-press a row to select several apps. Then share the list or uninstall the apps.
 
 ### Filters and sorting
 
-The chips below the summary filter the list. A chip shows only when it has apps.
-
-| Filter | Shows |
-|---|---|
-| A source, for example Google Play or APK | Apps from that source |
-| In my Play library | Apps that your Google account owns on Google Play |
-| Not in my Play library | Apps that your Google account does not own |
-| Removed from Play | Installed apps that have no page on Google Play now |
-| Abandoned | Installed apps with no release on Google Play for 2 years or more |
-| Disabled | Apps that are turned off on the phone |
-
-- You can use a source filter, a library filter and one of the last three filters together.
-- Long-press a chip to see what it does.
-
-**Sort:** the first chip sets the order of the list.
-
-| Order | Groups | Row shows |
-|---|---|---|
-| Name A to Z | First letter | Install date |
-| Newest installed | Month | Install date |
-| Last updated | Month | Update date |
-| Largest APK | None | Size of the APK files |
+- **Filters:** source, in or not in your Play library, Removed from Play, Abandoned (no release for 2 years) and Disabled.
+- **Sort:** name, newest installed, last updated or largest APK.
 
 ### App card and notes
 
