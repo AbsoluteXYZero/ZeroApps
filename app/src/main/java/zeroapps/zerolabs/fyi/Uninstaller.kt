@@ -5,9 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 
-/** Удаление приложений, в том числе несколькими: следующее — когда Android ответил про предыдущее. */
+/** Uninstalls apps, also several of them: the next one starts after Android answered for the previous one. */
 object Uninstaller {
-    /** Очередь удаления нескольких приложений: следующее — когда Android ответил про предыдущее. */
+    /** The queue of apps to uninstall. The next one starts after Android answered for the previous one. */
     private val queue = ArrayDeque<Pair<String, String>>()
 
     fun all(ctx: Context, apps: List<Pair<String, String>>) {
@@ -16,14 +16,14 @@ object Uninstaller {
         next(ctx)
     }
 
-    /** Следующее из очереди (или ничего). [stop] — пользователь отменил: остальные не трогаем. */
+    /** The next app from the queue, if there is one. [stop]: the user canceled, so the other apps stay. */
     fun next(ctx: Context, stop: Boolean = false) {
         if (stop) { queue.clear(); return }
         val (pkg, label) = queue.removeFirstOrNull() ?: return
         one(ctx, pkg, label)
     }
 
-    /** Удалить приложение: Android сам спросит подтверждение; ответ — в [UninstallReceiver]. */
+    /** Uninstall an app. Android asks for confirmation, and the answer goes to [UninstallReceiver]. */
     fun one(ctx: Context, pkg: String, label: String) {
         val intent = Intent(ctx, UninstallReceiver::class.java).putExtra(UninstallReceiver.EXTRA_LABEL, label)
         /* [ZeroLabs] 2026-12-19 9:47 PM - edited: PendingIntent flags (moved from: InstallUi.kt) */

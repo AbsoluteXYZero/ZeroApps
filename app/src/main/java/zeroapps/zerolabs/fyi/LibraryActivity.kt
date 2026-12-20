@@ -84,11 +84,12 @@ class LibraryActivity : Activity() {
 
     /** An app was installed or removed: the rows show which apps are on the phone. */
     private val onAppsChanged: () -> Unit = { load() }
+    private val onSyncState: () -> Unit = { showState() }
 
     override fun onStart() {
         super.onStart()
         EventLog.addListener(onAppsChanged)
-        LibrarySyncState.listener = { showState() }
+        LibrarySyncState.listener = onSyncState
         showState()
         load()
         syncWhenOld()
@@ -96,7 +97,8 @@ class LibraryActivity : Activity() {
 
     override fun onStop() {
         EventLog.removeListener(onAppsChanged)
-        LibrarySyncState.listener = null
+        // The main screen can already have its own listener: it starts before this screen stops.
+        if (LibrarySyncState.listener === onSyncState) LibrarySyncState.listener = null
         super.onStop()
     }
 
@@ -175,7 +177,8 @@ class LibraryActivity : Activity() {
             setPadding(dp(20f), dp(4f), dp(20f), dp(4f))
         }
         addView(totals)
-        list = ListView(context).apply {
+        /* [ZeroLabs] 2026-12-20 3:02 PM - edited: narrower fast scroll area */
+        list = AppListView(context).apply {
             divider = null
             clipToPadding = false
             selector = ColorDrawable(0)
@@ -232,7 +235,10 @@ class LibraryActivity : Activity() {
 
     private fun forgetLibrary() {
         account.signOut()
-        io.execute { LibraryStore.clear(this) }
+        io.execute {
+            LibraryStore.clear(this)
+            UpdateStore.clear(this)
+        }
         load()
     }
 

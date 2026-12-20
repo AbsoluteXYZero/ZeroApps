@@ -4,6 +4,7 @@ import zeroapps.zerolabs.fyi.uikit.Expressive
 import zeroapps.zerolabs.fyi.uikit.EdgeBlur
 import zeroapps.zerolabs.fyi.uikit.Haptics
 import zeroapps.zerolabs.fyi.uikit.Help
+import android.accounts.AccountManager
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -32,27 +33,46 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import zeroapps.zerolabs.fyi.play.LibraryStore
+import zeroapps.zerolabs.fyi.play.LibrarySyncService
+import zeroapps.zerolabs.fyi.play.LibrarySyncState
+import zeroapps.zerolabs.fyi.play.PlayAccount
 
 class MainActivity : Activity() {
+    private companion object {
+        const val REQUEST_ACCOUNT = 1
+        const val REQUEST_APPROVAL = 2
+    }
+
     internal lateinit var prefs: Prefs
     private lateinit var list: ListView
     private lateinit var topBar: View
     private lateinit var topScrim: View
-    /** Мягкий край списка сверху (под панелью) — плавное размытие. */
+    /** Soft edge at the top of the list, below the bar: a gradual blur. */
     private lateinit var edges: EdgeBlur
-    private lateinit var searchBox: View
     private lateinit var searchField: EditText
     private lateinit var summary: LinearLayout
     private lateinit var chipsBox: LinearLayout
     private lateinit var chipsScroll: View
+    /* [ZeroLabs] 2026-12-20 1:30 PM - added: updates list on the main screen */
+    private lateinit var slider: ModeSlider
+    /** Line with the time of the last check, in place of the filters. */
+    private lateinit var checkLine: LinearLayout
+    private lateinit var checkText: TextView
+    private lateinit var selectAllButton: View
+    private lateinit var selAppsRow: LinearLayout
+    private lateinit var selUpdatesRow: LinearLayout
+    /** Links to the ignored, deferred and priority apps, below the updates. */
+    private lateinit var updateLinks: LinearLayout
+    private var updatesMode = false
+    private var updates: List<AppUpdate> = emptyList()
 
-    /** Открыт поиск: сводка и фильтры скрыты, найденное — сразу под строкой поиска. */
-    private val searching get() = searchBox.visibility == View.VISIBLE
+    /** The search is open: the summary and the filters are hidden, and the results start below the search field. */
+    private val searching get() = searchOpen
     private val adapter = Adapter()
     internal val io = Executors.newSingleThreadExecutor()
     internal val main = Handler(Looper.getMainLooper())
 
-    /** Все установленные приложения (null — ещё загружаются). */
+    /** All installed apps (null while they load). */
     internal var installed: List<AppInfo>? = null
         private set
     private var filter: Source? = null
@@ -62,12 +82,16 @@ class MainActivity : Activity() {
     /** true: only apps that are owned on Play, false: only the others, null: all. */
     private var ownedFilter: Boolean? = null
     private var libraryRead = false
-    /** Выбор нескольких приложений (долгое нажатие на строку): отмеченные пакеты. */
+    /* [ZeroLabs] 2026-12-20 3:02 PM - added: filter for apps that Play removed */
+    /** Installed apps that have no page on Play any more. */
+    private var removed: Set<String> = emptySet()
+    private var removedFilter = false
+    /** Selection of several apps (long press on a row): the selected packages. */
     private val selected = LinkedHashSet<String>()
     private val selecting get() = selected.isNotEmpty()
     private lateinit var selBar: LinearLayout
     private lateinit var selTitle: TextView
-    /** Строки, видимые сейчас (для «Все»). */
+    /** The rows that show now, for the "All" button. */
     private var shownApps: List<AppInfo> = emptyList()
 
     private var query = ""
@@ -79,21 +103,89 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
         Kit.init(this)
-        // тема может смениться и без нас: «как в системе» при переключении тёмного режима
+        // The theme can change from outside: "as in the system" follows the dark mode of Android.
         if (!Ui.isCurrent(this, prefs.theme())) Ui.apply(this, prefs.theme())
         setTheme(if (Ui.light) R.style.AppTheme_Light else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         Ui.forgetDialogs()
         restoreState(savedInstanceState)
+        openUpdatesFrom(intent)
         buildUi()
         Notifier.createChannels(this)
         Rescan.ensure(this)
     }
 
+    /* [ZeroLabs] 2026-12-20 2:12 PM - added: ask for the Google account at the first start */
+    /**
+     * Ask once for the Google account. The notification prompt of Android appears first and takes the focus, so this
+     * waits a moment and asks only when no other window is in front.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || prefs.accountAsked || PlayAccount(this).name.isNotEmpty()) return
+        main.postDelayed({ if (!isDestroyed && hasWindowFocus() && !prefs.accountAsked) askForAccount() }, 800)
+    }
+
+    private fun askForAccount() {
+        prefs.accountAsked = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.lib_sign_in)
+            .setMessage(R.string.account_text)
+            .setPositiveButton(R.string.account_choose) { _, _ -> pickAccount() }
+            .setNegativeButton(R.string.account_later, null)
+            .setCancelable(false)
+            .show()
+        Ui.glassDialog(dialog)
+    }
+
+    private fun pickAccount() = startActivityForResult(PlayAccount.pickerIntent(), REQUEST_ACCOUNT)
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        if (requestCode == REQUEST_ACCOUNT) {
+            val name = data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) ?: return
+            PlayAccount(this).choose(name)
+        }
+        // The first connection registers the phone with Play. The update check waits for it, so that it happens once.
+        LibrarySyncService.start(this)
+    }
+
+    /** State of the library sync: the first one can need the user's approval and ends with an update check. */
+    private val onLibrarySync: () -> Unit = {
+        val approval = LibrarySyncState.approval
+        if (approval != null) {
+            LibrarySyncState.approval = null
+            startActivityForResult(approval, REQUEST_APPROVAL)
+        } else if (!LibrarySyncState.running && LibrarySyncState.error.isEmpty()) {
+            reload()
+            io.execute { UpdateService.checkWhenOld(this) }
+        }
+    }
+
+    /** The notification of a starred app opens the updates list. */
+    private fun openUpdatesFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(Notifier.EXTRA_UPDATES, false) != true) return
+        intent.removeExtra(Notifier.EXTRA_UPDATES)
+        updatesMode = true
+        searchOpen = false
+        query = ""
+        selected.clear()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val wasUpdates = updatesMode
+        openUpdatesFrom(intent)
+        if (updatesMode && !wasUpdates) buildUi()
+    }
+
     /* [ZeroLabs] 2026-12-19 11:03 PM - added: shared card for one app */
     private fun showCard(app: AppInfo) {
         val code = if (app.versionCode > 0) " (${app.versionCode})" else ""
-        val showInstaller = app.installer.isNotEmpty() && app.source != Source.OTHER
+        val showInstaller = app.installer.isNotEmpty() && app.source != Source.OTHER && app.source != Source.PREINSTALLED
         val updated = app.lastUpdate > app.firstInstall + 60_000
         AppCard.show(this, CardSubject(
             id = app.pkg,
@@ -114,14 +206,16 @@ class MainActivity : Activity() {
     internal fun openLibrary() = startActivity(Intent(this, LibraryActivity::class.java))
     internal fun openLog() = startActivity(Intent(this, LogActivity::class.java))
 
-    // ---------- состояние при пересоздании экрана (поворот, язык, системная тема, нехватка памяти) ----------
+    // ---------- state while Android recreates the screen (rotation, language, system theme, low memory) ----------
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("query", query)
         outState.putBoolean("searchOpen", searchOpen)
         outState.putString("filter", filter?.name)
+        outState.putBoolean("updatesMode", updatesMode)
         outState.putString("ownedFilter", ownedFilter?.toString())
+        outState.putBoolean("removedFilter", removedFilter)
         outState.putStringArrayList("selected", ArrayList(selected))
     }
 
@@ -130,11 +224,13 @@ class MainActivity : Activity() {
         query = b.getString("query").orEmpty()
         searchOpen = b.getBoolean("searchOpen")
         filter = b.getString("filter")?.let { n -> Source.entries.firstOrNull { it.name == n } }
+        updatesMode = b.getBoolean("updatesMode")
         ownedFilter = b.getString("ownedFilter")?.toBooleanStrictOrNull()
+        removedFilter = b.getBoolean("removedFilter")
         selected.addAll(b.getStringArrayList("selected").orEmpty())
     }
 
-    /** Весь экран заново в текущих цветах: при запуске и при смене темы (без пересоздания экрана — без вспышки). */
+    /** Build the whole screen in the current colors, at the start and after a theme change. This avoids a flash. */
     internal fun buildUi() {
         setupWindow()
         setContentView(R.layout.activity_main)
@@ -142,16 +238,14 @@ class MainActivity : Activity() {
         list = findViewById(R.id.list)
         topBar = findViewById(R.id.topBar)
         topScrim = findViewById(R.id.topScrim)
-        // вместо простого затемнения — мягкий край: список сам размывается у верхнего края
+        // A soft edge instead of a plain shade: the list itself blurs at the top.
         edges = EdgeBlur.wrap(list, 0f, Ui.withAlpha(Ui.base, 0.55f), Ui.withAlpha(Ui.base, 0.35f))!!
         /* [ZeroLabs] 2026-12-19 9:55 PM - removed: blur at the bottom edge */
-        edges.alwaysTop = true   // размытие под шапкой — всегда, и до прокрутки
+        edges.alwaysTop = true   // The blur below the bar always shows, also before scrolling.
         topScrim.visibility = View.GONE
-        searchBox = findViewById(R.id.searchBox)
         searchField = findViewById(R.id.searchField)
         val barFill = Ui.withAlpha(Ui.mix(Ui.base, Ui.surface, 0.6f), 0.9f)
         findViewById<View>(R.id.bar).background = GlassDrawable(this, 24f, barFill)
-        searchBox.background = GlassDrawable(this, 23f, barFill)
         topScrim.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Ui.withAlpha(Ui.base, 0.94f), Ui.withAlpha(Ui.base, 0.7f), Ui.withAlpha(Ui.base, 0f)))
@@ -162,30 +256,37 @@ class MainActivity : Activity() {
         setupInsets()
         list.adapter = adapter
         list.setOnItemClickListener { parent, view, pos, _ ->
+            val update = parent.getItemAtPosition(pos) as? AppUpdate
+            if (update != null) {
+                if (selecting) { toggleSelected(update.pkg); return@setOnItemClickListener }
+                Haptics.play(Haptics.Kind.TAP)
+                installed?.firstOrNull { it.pkg == update.pkg }?.let { showCard(it) }
+                return@setOnItemClickListener
+            }
             val r = parent.getItemAtPosition(pos) as? Row ?: return@setOnItemClickListener
             if (selecting) { toggleSelected(r.app.pkg); return@setOnItemClickListener }
             Haptics.play(Haptics.Kind.TAP)
             showCard(r.app)
         }
-        // долгое нажатие — выбор нескольких приложений
+        // A long press selects several apps.
         list.setOnItemLongClickListener { parent, _, pos, _ ->
-            val r = parent.getItemAtPosition(pos) as? Row ?: return@setOnItemLongClickListener false
-            toggleSelected(r.app.pkg)
+            val item = parent.getItemAtPosition(pos)
+            val pkg = (item as? Row)?.app?.pkg ?: (item as? AppUpdate)?.pkg ?: return@setOnItemLongClickListener false
+            toggleSelected(pkg)
             true
         }
         buildSelectionBar()
-        // при смене темы и пересоздании: поиск собираем заново из сохранённого состояния
+        // After a theme change or a new start of the screen: restore the search from the saved state.
         if (searchOpen) {
-            searchBox.visibility = View.VISIBLE
+            showSearchField(true)
             summary.visibility = View.GONE
-            chipsScroll.visibility = View.GONE
             searchField.setText(query)
         }
         render()
     }
 
     override fun onDestroy() {
-        io.shutdown()   // фоновый поток этого экрана не должен жить после него
+        io.shutdown()   // The background thread of this screen must end with the screen.
         super.onDestroy()
     }
 
@@ -195,15 +296,27 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         EventLog.addListener(onLogChanged)
+        UpdateState.listener = { loadUpdates() }
+        LibrarySyncState.listener = onLibrarySync
+        InstallMonitor.start(this)
+        InstallMonitor.listener = { adapter.notifyDataSetChanged() }
         reload()
+        io.execute {
+            UpdateService.schedule(this)
+            UpdateService.checkWhenOld(this)
+        }
     }
 
     override fun onStop() {
         EventLog.removeListener(onLogChanged)
+        UpdateState.listener = null
+        // The library screen can already have its own listener: it starts before this screen stops.
+        if (LibrarySyncState.listener === onLibrarySync) LibrarySyncState.listener = null
+        InstallMonitor.listener = null
         super.onStop()
     }
 
-    // ---------- окно и панель ----------
+    // ---------- window and bar ----------
 
     @Suppress("DEPRECATION")
     private fun setupWindow() {
@@ -218,7 +331,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Цвета из разметки — под текущую тему; в светлой теме значки строки состояния тёмные. */
+    /** Set the colors of the layout for the current theme. The light theme has dark status bar icons. */
     private fun applyThemeToViews() {
         if (Build.VERSION.SDK_INT >= 30) {
             val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
@@ -228,8 +341,7 @@ class MainActivity : Activity() {
         val tint = android.content.res.ColorStateList.valueOf(Ui.TEXT)
         for (id in intArrayOf(R.id.btnSearch, R.id.btnMore, R.id.btnSearchClose))
             findViewById<ImageButton>(id).imageTintList = tint
-        findViewById<android.widget.ImageView>(R.id.searchIcon).imageTintList = tint
-        findViewById<TextView>(R.id.title).setTextColor(Ui.TEXT3)   // подсказка в строке поиска
+        findViewById<TextView>(R.id.title).setTextColor(Ui.TEXT3)   // hint in the search bar
         searchField.setTextColor(Ui.TEXT)
         searchField.setHintTextColor(Ui.TEXT3)
     }
@@ -250,21 +362,21 @@ class MainActivity : Activity() {
             updateListPadding()
             ins
         }
-        // список начинается под плавающей панелью и прокручивается под неё
+        // The list starts below the floating bar and scrolls under it.
         topBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateListPadding() }
     }
 
-    /** Шапка списка (сводка и чипы); отступ под панель — у неё, а не у самого списка. */
+    /** Header of the list (summary and filters). The space for the bar belongs to it, not to the list. */
     private lateinit var headerBox: LinearLayout
 
     private fun updateListPadding() {
-        // сверху: под панелью — полное размытие, плавный переход — сразу под ней
+        // At the top: full blur behind the bar, and a gradual transition directly below it.
         edges.topBand = topBar.height + dp(48f)
         edges.topRamp = dp(64f)
         val top = topBar.height + dp(10f)
         val bottom = insetBottom + dp(16f) + (if (::selBar.isInitialized && selBar.visibility == View.VISIBLE) selBar.height + dp(12f) else 0)
-        // отступ под панель — внутри шапки: ListView при смене своего paddingTop держит первую строку на старом
-        // месте, и сводка уезжала под панель при запуске (список с прошлого запуска показывается раньше раскладки)
+        // The header holds the space for the bar. When the paddingTop of a ListView changes, the first row keeps its old
+        // position. The summary then moved under the bar at the start, because the saved list shows before the layout.
         if (headerBox.paddingTop != top || list.paddingTop != 0 || list.paddingBottom != bottom) list.post {
             headerBox.setPadding(headerBox.paddingLeft, top, headerBox.paddingRight, headerBox.paddingBottom)
             list.setPadding(list.paddingLeft, 0, list.paddingRight, bottom)
@@ -272,22 +384,22 @@ class MainActivity : Activity() {
     }
 
     private fun setupTopBar() {
-        // вся панель, кроме кнопки ⋮, — поиск приложений: название, пустое место и лупа (тема — в меню ⋮)
-        val toggleSearch = View.OnClickListener { showSearch(searchBox.visibility != View.VISIBLE) }
+        // The whole bar except the menu button opens the search: the title, the empty space and the magnifier.
+        val toggleSearch = View.OnClickListener { if (!searchOpen) showSearch(true) }
         findViewById<View>(R.id.bar).apply {
             setOnClickListener(toggleSearch)
             foreground = Ui.ripple(this@MainActivity, 24f)
         }
         findViewById<TextView>(R.id.title).setOnClickListener(toggleSearch)
-        findViewById<View>(R.id.btnSearch).setOnClickListener { showSearch(searchBox.visibility != View.VISIBLE) }
+        findViewById<View>(R.id.btnSearch).setOnClickListener(toggleSearch)
         findViewById<View>(R.id.btnSearchClose).setOnClickListener { showSearch(false) }
         findViewById<View>(R.id.btnMore).setOnClickListener { showMenu(it) }
-        // справка по удержанию
+        // Help on a long press
         Help.attach(findViewById(R.id.bar), R.string.search_apps, R.string.h_search)
         Help.attach(findViewById(R.id.title), R.string.search_apps, R.string.h_search)
         Help.attach(findViewById(R.id.btnSearch), R.string.search_apps, R.string.h_search)
         Help.attach(findViewById(R.id.btnMore), R.string.more, R.string.h_more)
-        // щелчок вибрацией на кнопках панели
+        // Vibration click on the buttons of the bar
         for (id in intArrayOf(R.id.bar, R.id.title, R.id.btnSearch, R.id.btnSearchClose, R.id.btnMore))
             Haptics.onClick(findViewById(id))
         searchField.addTextChangedListener(object : TextWatcher {
@@ -299,24 +411,31 @@ class MainActivity : Activity() {
 
     private var searchOpen = false
 
+    /* [ZeroLabs] 2026-12-20 1:43 PM - added: the bar itself is the search field */
+    private fun showSearchField(show: Boolean) {
+        searchField.setVisible(show)
+        findViewById<View>(R.id.btnSearchClose).setVisible(show)
+        findViewById<View>(R.id.title).setVisible(!show)
+        findViewById<View>(R.id.btnMore).setVisible(!show)
+    }
+
     private fun showSearch(show: Boolean) {
         searchOpen = show
         val imm = getSystemService(InputMethodManager::class.java)
-        /** Сводка и фильтры на время поиска прячутся (сам заголовок списка при этом сжимается до нуля). */
+        /** The summary and the filters hide during a search. The list header then shrinks to zero. */
         fun layoutFor(searchOn: Boolean) {
             summary.visibility = if (searchOn) View.GONE else View.VISIBLE
-            chipsScroll.visibility = summary.visibility
             render()
             list.setSelection(0)
         }
         if (show) {
-            searchBox.visibility = View.VISIBLE
+            showSearchField(true)
             layoutFor(true)
             searchField.requestFocus()
             imm.showSoftInput(searchField, 0)
         } else {
             imm.hideSoftInputFromWindow(searchField.windowToken, 0)
-            searchBox.visibility = View.GONE
+            showSearchField(false)
             searchField.setText("")
             layoutFor(false)
         }
@@ -327,13 +446,23 @@ class MainActivity : Activity() {
         headerBox = box
         summary = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // Expressive: сводка — «герой» в тональном контейнере акцента, с крупными скруглениями
+            // Expressive: the summary sits in a tonal container with large corners.
             background = if (Ui.EXPRESSIVE) Expressive.pill(this@MainActivity, Ui.primaryContainer, 32f) else GlassDrawable(this@MainActivity, 28f)
             setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
         }
         box.addView(summary, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(12f); rightMargin = dp(12f); bottomMargin = dp(12f)
         })
+        slider = ModeSlider(this) { toUpdates ->
+            updatesMode = toUpdates
+            selected.clear()
+            render()
+        }
+        box.addView(slider, LinearLayout.LayoutParams(-1, dp(46f)).apply {
+            leftMargin = dp(12f); rightMargin = dp(12f); bottomMargin = dp(8f)
+        })
+        buildUpdateLines()
+        box.addView(checkLine)
         chipsBox = LinearLayout(this).apply { setPadding(dp(12f), 0, dp(12f), 0) }
         chipsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -342,12 +471,62 @@ class MainActivity : Activity() {
         box.addView(chipsScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
         Help.attach(summary, R.string.h_summary_t, R.string.h_summary)
         list.addHeaderView(box, null, false)
+        // ListView does not shrink a footer that is gone, only its content: the links sit in their own frame.
+        list.addFooterView(android.widget.FrameLayout(this).apply { addView(updateLinks) }, null, false)
     }
 
-    // ---------- данные ----------
+    private fun buildUpdateLines() {
+        checkText = FitTextView(this, 13f).apply { setTextColor(Ui.TEXT3) }
+        checkLine = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22f), 0, dp(12f), dp(4f))
+            addView(checkText, LinearLayout.LayoutParams(0, -2, 1f))
+            selectAllButton = textButton(getString(R.string.up_select_all)) { selectAllUpdates() }
+            addView(selectAllButton, LinearLayout.LayoutParams(-2, dp(38f)))
+            addView(textButton(getString(R.string.up_check_now)) { checkUpdatesNow() }, LinearLayout.LayoutParams(-2, dp(38f)))
+        }
+        updateLinks = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12f), dp(8f), dp(12f), 0)
+        }
+    }
+
+    private fun shownUpdates() = UpdateRules.shown(updates, UpdateStore.lists(this), System.currentTimeMillis())
+
+    private fun selectAllUpdates() {
+        selected.addAll(shownUpdates().map { it.pkg })
+        Haptics.play(Haptics.Kind.TICK)
+        render()
+    }
+
+    private fun updateSelected() {
+        val chosen = shownUpdates().filter { it.pkg in selected }
+        clearSelection()
+        UpdateRunService.start(this, chosen)
+    }
+
+    private fun checkUpdatesNow() {
+        if (PlayAccount(this).name.isEmpty()) pickAccount() else UpdateService.check(this)
+    }
+
+    /** Read the stored updates again. [UpdateState] calls this when a check starts or ends and when a list changes. */
+    private fun loadUpdates() {
+        io.execute {
+            val found = UpdateStore.updates(this)
+            val withoutPage = UpdateStore.removed(this)
+            main.post {
+                if (isDestroyed) return@post
+                updates = found
+                removed = withoutPage
+                render()
+            }
+        }
+    }
+
+    // ---------- data ----------
 
     private fun reload() {
-        // первый показ — сразу список с прошлого запуска (сохранять и записывать журнал будем только по свежему)
+        // The first view is the list from the last start. Only the new list is saved and written to the event log.
         if (installed == null) Thread {
             val old = Apps.cached(this) ?: return@Thread
             main.post {
@@ -358,17 +537,21 @@ class MainActivity : Activity() {
         }.start()
         val before = installed
         io.execute {
-            // у неизменившихся приложений название и источник берём из прошлого списка (в памяти или из кэша на диске)
+            // Unchanged apps keep their name and source from the previous list (from memory or from the cache on disk).
             val apps = Apps.load(this, before ?: Apps.cached(this))
             Apps.saveCache(this, apps)
             /* [ZeroLabs] 2026-12-19 9:55 PM - edited: the event log replaces History */
             // Finds changes that no broadcast reported, for example while Android had stopped the app.
             Notifier.show(this, EventLog.sync(this))
             val library = LibraryStore.ownedApps(this)
+            val found = UpdateStore.updates(this)
+            val withoutPage = UpdateStore.removed(this)
             main.post {
                 if (isDestroyed) return@post
                 installed = apps
                 owned = library
+                updates = found
+                removed = withoutPage
                 libraryRead = true
                 sources.clear()
                 Icons.forgetMissing()
@@ -377,7 +560,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- выбор нескольких приложений ----------
+    // ---------- selection of several apps ----------
 
     private fun toggleSelected(pkg: String) {
         if (!selected.remove(pkg)) selected += pkg
@@ -390,7 +573,7 @@ class MainActivity : Activity() {
         render()
     }
 
-    /** Стеклянная панель снизу: «Выбрано: N» и действия с отмеченными приложениями. */
+    /** The bar at the bottom: "Selected: N" and the actions for the selected apps. */
     private fun buildSelectionBar() {
         val root = findViewById<android.widget.FrameLayout>(R.id.root)
         selBar = LinearLayout(this).apply {
@@ -399,7 +582,7 @@ class MainActivity : Activity() {
             background = GlassDrawable(this@MainActivity, 28f, Ui.withAlpha(Ui.mix(Ui.base, Ui.surface, 0.6f), 0.92f))
             elevation = Ui.dp(this@MainActivity, 8f)
             visibility = View.GONE
-            isClickable = true   // касания не проходят к списку под панелью
+            isClickable = true   // Touches do not go through the bar to the list.
         }
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         selTitle = text(16f, Ui.TEXT, Ui.medium)
@@ -420,19 +603,28 @@ class MainActivity : Activity() {
         /* [ZeroLabs] 2026-12-19 9:41 PM - removed: leave-out button */
         act(getString(R.string.sel_share), Ui.primary) { shareSelected() }
         act(getString(R.string.sel_uninstall), Ui.HOT) { uninstallSelected() }
+        selAppsRow = row
         selBar.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
+        selUpdatesRow = LinearLayout(this).apply {
+            addView(textButton(getString(R.string.sel_all)) { selectAllUpdates() }, LinearLayout.LayoutParams(0, dp(42f), 1f))
+            addView(textButton(getString(R.string.up_update_selected)) { updateSelected() }, LinearLayout.LayoutParams(0, dp(42f), 2f))
+        }
+        selBar.addView(selUpdatesRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
         root.addView(selBar, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             leftMargin = dp(12f); rightMargin = dp(12f); bottomMargin = insetBottom + dp(12f)
         })
         selBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateListPadding() }
     }
 
-    /** Показать или спрятать панель выбора и обновить её надписи. */
+    /** Show or hide the selection bar and update its texts. */
     private fun updateSelectionBar() {
         if (!::selBar.isInitialized) return
         val show = selecting
         if (show) {
             selTitle.text = getString(R.string.sel_count, selected.size)
+            val inUpdates = updatesMode && !searching
+            selAppsRow.setVisible(!inUpdates)
+            selUpdatesRow.setVisible(inUpdates)
             val lp = selBar.layoutParams as android.widget.FrameLayout.LayoutParams
             if (lp.bottomMargin != insetBottom + dp(12f)) { lp.bottomMargin = insetBottom + dp(12f); selBar.layoutParams = lp }
         }
@@ -444,7 +636,7 @@ class MainActivity : Activity() {
 
     private fun selectedApps() = installed.orEmpty().filter { it.pkg in selected }
 
-    /** Поделиться отмеченными: текстом, с заметками. */
+    /** Share the selected apps as text, with the notes. */
     private fun shareSelected() {
         val apps = AppSort.sorted(selectedApps())
         if (apps.isEmpty()) return
@@ -459,7 +651,7 @@ class MainActivity : Activity() {
         }, getString(R.string.share_list)))
     }
 
-    /** Удалить отмеченные: одно подтверждение здесь, дальше Android спрашивает про каждое по очереди. */
+    /** Uninstall the selected apps: one confirmation here, and then Android asks for each app. */
     private fun uninstallSelected() {
         val apps = AppSort.sorted(selectedApps()).filter { !it.system && it.pkg != packageName }
         if (apps.isEmpty()) { Toast.makeText(this, R.string.sel_nothing_to_remove, Toast.LENGTH_SHORT).show(); return }
@@ -474,25 +666,25 @@ class MainActivity : Activity() {
             .show().also { Ui.glassDialog(it) }
     }
 
-    /** Обновить список и сводку (например, после изменения заметки). */
+    /** Refresh the list and the summary, for example after a note changed. */
     fun refresh() { if (!isDestroyed) render() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // «назад»: сначала снять выбор, потом закрыть поиск, потом — из приложения
+        // Back: first clear the selection, then close the search, then leave the app.
         when {
             selecting -> clearSelection()
-            searchBox.visibility == View.VISIBLE -> showSearch(false)
+            searchOpen -> showSearch(false)
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
 
-    /** Приложения, которые мы показываем: без системных, если они скрыты. */
+    /** The apps that the list shows: without the system apps when they are hidden. */
     private fun visible(apps: List<AppInfo>) = if (prefs.showSystem) apps else apps.filter { !it.system }
 
     private fun current(): List<AppInfo>? = installed?.let { visible(it) }
 
-    /** То же, что [current], но по алфавиту: сортировка запоминается, фильтры порядок не меняют. */
+    /** The same as [current], in alphabetical order. The order is kept, and the filters do not change it. */
     private fun currentSorted(): List<AppInfo>? =
         installed?.let { visible(model.sorted(it)) }
 
@@ -500,21 +692,34 @@ class MainActivity : Activity() {
 
     internal fun render() {
         renderSummary()
+        val showUpdates = updatesMode && !searching
+        renderUpdateParts(showUpdates)
+        if (showUpdates) {
+            shownApps = emptyList()
+            val shown = shownUpdates()
+            selected.retainAll(shown.mapTo(HashSet()) { it.pkg })
+            selectAllButton.setVisible(shown.isNotEmpty())
+            updateSelectionBar()
+            updateListPadding()
+            adapter.update(shown.ifEmpty { listOf(emptyUpdatesText()) })
+            return
+        }
         val apps = currentSorted() ?: run { adapter.update(emptyList()); renderChips(emptyList()); return }
         renderChips(apps)
         var shown = apps
-        // при поиске фильтры не видны — ищем среди всех
+        // The filters are hidden during a search, so it looks at all apps.
         if (!searching) {
             filter?.let { f -> shown = shown.filter { it.source == f } }
             ownedFilter?.let { wanted -> shown = shown.filter { (it.pkg in owned) == wanted } }
+            if (removedFilter) shown = shown.filter { it.pkg in removed }
         }
         if (query.isNotEmpty()) {
             val q = query.lowercase()
-            // ищем и по названию, и по пакету, и по своим заметкам
+            // Search in the name, in the package and in the notes.
             shown = shown.filter { model.matches(it, q) { NoteStore.searchText(this, it.pkg) } }
         }
         shownApps = shown
-        // отмеченные, которых больше нет, из выбора убираем
+        // Remove apps from the selection that no longer exist.
         val have = installed?.mapTo(HashSet()) { it.pkg }
         if (have != null) selected.retainAll(have)
         updateSelectionBar()
@@ -527,7 +732,7 @@ class MainActivity : Activity() {
             items += Row(a, sources.of(a), dateText(a.firstInstall), selected = a.pkg in selected,
                 note = NoteStore.newest(this, a.pkg))
         }
-        // Expressive: строки одной буквы — общая группа (первая и последняя — с крупными углами)
+        // Expressive: the rows of one letter form a group. The first and the last row have large corners.
         for (i in items.indices) {
             val r = items[i] as? Row ?: continue
             r.groupTop = items.getOrNull(i - 1) !is Row
@@ -537,10 +742,75 @@ class MainActivity : Activity() {
         adapter.update(items)
     }
 
+    private fun emptyUpdatesText(): String = getString(when {
+        UpdateState.running -> R.string.up_checking
+        UpdateStore.lastCheck(this) == 0L -> R.string.up_never
+        else -> R.string.up_none
+    })
+
+    /** The slider, the line with the last check, and the links to the user's lists. */
+    private fun renderUpdateParts(showUpdates: Boolean) {
+        slider.setVisible(!searching)
+        chipsScroll.setVisible(!searching && !showUpdates)
+        checkLine.setVisible(showUpdates)
+        updateLinks.setVisible(showUpdates)
+
+        val lists = UpdateStore.lists(this)
+        val now = System.currentTimeMillis()
+        val checking = UpdateState.running
+        val count = UpdateRules.shown(updates, lists, now).size
+        val apps = getString(R.string.up_all_apps) + " · " + (current()?.size ?: 0)
+        val label = getString(R.string.up_title) + " ·" + if (checking) "" else " $count"
+        slider.show(updatesMode, apps, label, checking)
+        if (!showUpdates) return
+
+        val last = UpdateStore.lastCheck(this)
+        checkText.text = when {
+            checking -> getString(R.string.up_checking)
+            UpdateState.error.isNotEmpty() -> getString(R.string.up_failed, UpdateState.error)
+            last == 0L -> getString(R.string.up_not_checked)
+            else -> getString(R.string.up_checked, android.text.format.DateUtils.getRelativeTimeSpanString(
+                last, now, android.text.format.DateUtils.MINUTE_IN_MILLIS))
+        }
+        updateLinks.removeAllViews()
+        val hidden = lists.ignored.size + lists.skipped.size
+        link(R.string.up_ignored, hidden) { showIgnored() }
+        val deferred = updates.filter { UpdateRules.status(it, lists, now) == UpdateStatus.DEFERRED }
+        link(R.string.up_deferred, deferred.size) {
+            updateListDialog(R.string.up_deferred, R.string.up_deferred_text, deferred.map { it.pkg to it.label }) { pkg ->
+                UpdateStore.change(this) { it.copy(deferred = it.deferred - pkg) }
+            }
+        }
+        link(R.string.up_priority, lists.priority.size) {
+            updateListDialog(R.string.up_priority, R.string.up_priority_text, named(lists.priority)) { pkg ->
+                UpdateStore.change(this) { it.copy(priority = it.priority - pkg) }
+            }
+        }
+    }
+
+    private fun link(title: Int, count: Int, onClick: () -> Unit) {
+        if (count == 0) return
+        updateLinks.addView(optionLabel(getString(title) + " · " + count, selected = false, onClick = onClick), optionParams())
+    }
+
+    /** Package and name, in the order of the names. */
+    private fun named(packages: Collection<String>): List<Pair<String, String>> {
+        val labels = installed.orEmpty().associate { it.pkg to it.label }
+        return packages.map { it to (labels[it] ?: it) }.sortedBy { it.second.lowercase() }
+    }
+
+    private fun showIgnored() {
+        val lists = UpdateStore.lists(this)
+        val skipped = named(lists.skipped.keys).map { (pkg, label) -> pkg to getString(R.string.up_skipped_entry, label) }
+        updateListDialog(R.string.up_ignored, R.string.up_ignored_text, named(lists.ignored) + skipped) { pkg ->
+            UpdateStore.change(this) { it.copy(ignored = it.ignored - pkg, skipped = it.skipped - pkg) }
+        }
+    }
+
     private val dayFmt by lazy { SimpleDateFormat("d MMM yyyy", Locale.getDefault()) }
     fun dateText(ms: Long) = if (ms <= 0) "" else dayFmt.format(Date(ms))
 
-    // ---------- шапка: сводка и фильтры ----------
+    // ---------- header: summary and filters ----------
 
     private fun text(size: Float, color: Int, face: android.graphics.Typeface = Ui.regular) = TextView(this).apply {
         textSize = size; setTextColor(color); typeface = face; setLineSpacing(0f, 1.1f)
@@ -592,14 +862,19 @@ class MainActivity : Activity() {
         if (filter != null && counts.none { it.key == filter }) filter = null
         // The user signed out of the library. Before the list is read, the library is not known yet.
         if (installed != null && libraryRead && owned.isEmpty()) ownedFilter = null
-        fun chip(label: String, sel: Boolean, dot: Int?, onClick: () -> Unit) {
+        /* [ZeroLabs] 2026-12-20 3:02 PM - edited: filter for apps that Play removed */
+        val removedCount = apps.count { it.pkg in removed }
+        if (installed != null && libraryRead && removedCount == 0) removedFilter = false
+        fun chip(label: String, sel: Boolean, dot: Int?, help: Int = if (dot == null) R.string.h_chip_play else R.string.h_chip,
+                 onClick: () -> Unit) {
             val option = optionLabel(label, sel, dot, onClick)
-            Help.attach(option, label.substringBefore(" · "), getString(if (dot == null) R.string.h_chip_play else R.string.h_chip))
+            Help.attach(option, label.substringBefore(" · "), getString(help))
             chipsBox.addView(option, optionParams())
         }
-        chip(getString(R.string.all) + " · " + apps.size, filter == null && ownedFilter == null, null) {
+        chip(getString(R.string.all) + " · " + apps.size, filter == null && ownedFilter == null && !removedFilter, null) {
             filter = null
             ownedFilter = null
+            removedFilter = false
             render()
         }
         if (owned.isNotEmpty()) {
@@ -613,6 +888,12 @@ class MainActivity : Activity() {
                 render()
             }
         }
+        if (removedCount > 0) {
+            chip(getString(R.string.removed_chip) + " · " + removedCount, removedFilter, null, R.string.h_chip_removed) {
+                removedFilter = !removedFilter
+                render()
+            }
+        }
         for ((src, count) in counts) {
             chip(getString(src.title) + " · " + count, filter == src, src.color) {
                 filter = if (filter == src) null else src; render()
@@ -620,7 +901,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- список ----------
+    // ---------- list ----------
 
     private inner class Adapter : BaseAdapter() {
         private var items: List<Any> = emptyList()
@@ -630,9 +911,13 @@ class MainActivity : Activity() {
         override fun getCount() = items.size
         override fun getItem(position: Int) = items[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun getViewTypeCount() = 2
-        override fun getItemViewType(position: Int) = if (items[position] is Row) 1 else 0
-        override fun isEnabled(position: Int) = items[position] is Row
+        override fun getViewTypeCount() = 3
+        override fun getItemViewType(position: Int) = when (items[position]) {
+            is Row -> 1
+            is AppUpdate -> 2
+            else -> 0
+        }
+        override fun isEnabled(position: Int) = items[position] !is String
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val item = items[position]
@@ -640,6 +925,14 @@ class MainActivity : Activity() {
                 val v = convertView as? AppItemView ?: AppItemView(this@MainActivity)
                 v.row = item
                 return v
+            }
+            if (item is AppUpdate) {
+                val row = convertView as? UpdateRow ?: UpdateRow(this@MainActivity) { UpdateRunService.start(this@MainActivity, listOf(it)) }
+                val starred = item.pkg in UpdateStore.lists(this@MainActivity).priority
+                val hasNote = NoteStore.get(this@MainActivity, item.pkg).isNotEmpty()
+                val chosen = if (selecting) item.pkg in selected else null
+                row.show(item, starred, hasNote, chosen, first = position == 0, last = position == items.size - 1)
+                return row
             }
             val v = convertView as? TextView ?: TextView(this@MainActivity).apply {
                 textSize = if (Ui.EXPRESSIVE) 22f else 15f

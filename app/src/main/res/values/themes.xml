@@ -19,7 +19,7 @@
         <item name="android:windowMinWidthMinor">90%</item>
     </style>
 
-    <!-- светлая тема: те же настройки, но светлые меню, диалоги и фон при запуске -->
+    <!-- The light theme: the same settings, with light menus, dialogs and start background -->
     <style name="AppTheme.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg_light</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

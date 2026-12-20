@@ -32,7 +32,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
     android.view.ViewTreeObserver.OnPreDrawListener {
 
     companion object {
-        /** Обернуть прокручиваемый [target] в контейнер с мягкими краями высотой [bandDp]. */
+        /** Put the scrollable [target] into a container with soft edges of the height [bandDp]. */
         fun wrap(target: View, bandDp: Float, fadeTop: Int, fadeBottom: Int = fadeTop): EdgeBlur? {
             val parent = target.parent as? ViewGroup ?: return null
             val index = parent.indexOfChild(target)
@@ -47,8 +47,8 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
 
         /**
-         * Прокручиваемый список или ScrollView окна — видимый и самый большой (у AlertDialog есть свой скрытый
-         * ScrollView для текста сообщения — его пропускаем).
+         * The scrollable list or ScrollView of a window: visible, and the largest one. An AlertDialog has its own hidden
+         * ScrollView for the message text, which this function ignores.
          */
         fun findScrollable(v: View): View? {
             var best: View? = null
@@ -62,16 +62,16 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
     }
 
-    /** Высота полос (px): сверху — [topBand], из них нижние [topRamp] — плавный переход (0 — вся полоса); снизу так же. */
+    /** Height of the bands (px). [topBand] is at the top, and its lower [topRamp] is the transition (0: the whole band). The bottom is the same. */
     var topBand = 0
     var topRamp = 0
     var bottomBand = 0
     var bottomRamp = 0
-    /** Полосы всегда (главный список: размытие под шапкой и у края экрана — и до прокрутки), а не только когда есть что прокручивать. */
+    /** Show the bands always, not only when there is something to scroll. The main list needs this for the blur below the bar. */
     var alwaysTop = false
     /**
-     * Окна: у краёв содержимое ещё и становится прозрачным — растворяется в стекле окна, без резкой линии там,
-     * где кончается область прокрутки (например, над кнопкой «Закрыть»).
+     * Windows: the content also becomes transparent at the edges and dissolves into the window, without a hard line at
+     * the end of the scroll area (for example above the Close button).
      */
     var dissolve = false
     private val outP = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
@@ -79,7 +79,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
 
     private val dp = ctx.resources.displayMetrics.density
     private val blurOk = Build.VERSION.SDK_INT >= 31
-    /** Ступени размытия (dp), плавно перекрывающие друг друга; две — вдвое меньше работы в каждом кадре прокрутки. */
+    /** Blur steps (dp) that overlap gradually. Two steps need half the work in each frame. */
     private val radii = floatArrayOf(4f, 13f)
     private val content = if (blurOk) RenderNode("edge-content") else null
     private val levels = if (blurOk) radii.map { RenderNode("edge-$it") to RenderNode("edge-$it-b") } else emptyList()
@@ -99,7 +99,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
     }
 
-    /** Какие полосы нужны сейчас: верхняя — если есть что прокручивать вверх, нижняя — вниз (или всегда). */
+    /** The bands that are needed now: top if the list can scroll up, bottom if it can scroll down (or always). */
     private fun want(): Int {
         val t = if (childCount > 0) getChildAt(0) else return 0
         return (if (topBand > 0 && (alwaysTop || t.canScrollVertically(-1))) 1 else 0) or
@@ -108,8 +108,8 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
     private var drawn = -1
 
     /**
-     * При прокрутке перерисовывается только список внутри, а не этот контейнер, — без этой проверки решение
-     * «показывать ли полосу» застревало в прежнем состоянии (сверху не появлялось, снизу пропадало).
+     * A scroll draws only the inner list again, not this container. Without this check, the decision to show a band
+     * kept its old state: the top band did not appear, and the bottom band did not disappear.
      */
     override fun onPreDraw(): Boolean {
         if (want() != drawn) invalidate()
@@ -129,9 +129,9 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
             drawTints(c, w, h, showTop, showBottom)
             return
         }
-        // растворение: всё рисуем в слой, а в конце у краёв делаем его прозрачным
+        // Dissolve: draw everything into a layer, and make its edges transparent at the end.
         val layer = if (dissolve) c.saveLayer(0f, 0f, w.toFloat(), h.toFloat(), null) else -1
-        // содержимое — один раз в слой; рисуем его как есть, а у краёв — размытые копии того же кадра
+        // Record the content once. Draw it as it is, and at the edges draw blurred copies of the same frame.
         node.setPosition(0, 0, w, h)
         val rc = node.beginRecording(w, h)
         super.dispatchDraw(rc)
@@ -146,7 +146,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
     }
 
-    /** Края слоя — в прозрачность: последние 70 % полосы плавно уходят от 1 к 0. */
+    /** Make the layer edges transparent: the last 70 % of the band go gradually from 1 to 0. */
     private fun dissolveEdges(c: Canvas, w: Int, h: Int, showTop: Boolean, showBottom: Boolean) {
         if (showTop) {
             outP.shader = LinearGradient(0f, topBand * 0.7f, 0f, 0f, -1, 0, Shader.TileMode.CLAMP)
@@ -158,13 +158,13 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
     }
 
-    /** Полоса [y0, y1): ступени размытия; каждая проявляется плавно и перекрывает предыдущую ближе к краю. */
+    /** The band [y0, y1): blur steps. Each step appears gradually and covers the previous one nearer to the edge. */
     private fun band(c: Canvas, content: RenderNode, w: Int, y0: Int, y1: Int, ramp: Int, top: Boolean) {
         val n = radii.size
         for ((i, pair) in levels.withIndex()) {
             val node = if (top) pair.first else pair.second
             val margin = (radii[i] * dp * 3).toInt()
-            // слой ступени шире полосы — края размытия (где CLAMP тянет пиксели) остаются за её пределами
+            // The layer of a step is wider than the band, so the blur edges (where CLAMP stretches pixels) stay outside it.
             val ny0 = (y0 - margin).coerceAtLeast(0)
             val ny1 = (y1 + margin).coerceAtMost(height)
             node.setPosition(0, ny0, w, ny1)
@@ -172,7 +172,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
             nc.translate(0f, -ny0.toFloat())
             nc.drawRenderNode(content)
             node.endRecording()
-            // где ступень проявляется: от внутренней границы перехода к краю, с перекрытием соседних
+            // Where the step appears: from the inner limit of the transition to the edge, with an overlap of the next steps.
             val inner = if (top) y1.toFloat() else y0.toFloat()
             val start = ramp * (i / (n + 0.5f))
             val end = ramp * ((i + 1.5f) / (n + 0.5f))
@@ -186,7 +186,7 @@ class EdgeBlur(ctx: Context, private val fadeTop: Int, private val fadeBottom: I
         }
     }
 
-    /** Лёгкое растворение в цвете фона у самого края. */
+    /** A light fade into the background color at the edge. */
     private fun drawTints(c: Canvas, w: Int, h: Int, showTop: Boolean, showBottom: Boolean) {
         if (showTop) {
             tintP.shader = LinearGradient(0f, topBand.toFloat(), 0f, 0f, fadeTop and 0xFFFFFF, fadeTop, Shader.TileMode.CLAMP)

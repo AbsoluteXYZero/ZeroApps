@@ -18,6 +18,7 @@ class AppSortTest {
         assertEquals(expected, apps.map { it.source })
         assertEquals(Source.OTHER, AppInfo("x", "x", installer = "com.some.store").source)
         assertEquals(Source.UNKNOWN, AppInfo("x", "x").source)
+        assertEquals(Source.PREINSTALLED, AppInfo("x", "x", installer = PRELOADED).source)
         assertEquals(Source.APK, AppInfo("x", "x", initiator = "com.android.chrome").source)
         // a system app that Google Play updated counts as Google Play
         assertEquals(Source.PLAY, AppInfo("x", "x", installer = "com.android.vending", system = true).source)

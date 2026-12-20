@@ -1,10 +1,10 @@
 package zeroapps.zerolabs.fyi
 
 /**
- * Одно приложение в списке.
- * [installer] — пакет, который установил приложение (Google Play, F-Droid…), [initiator] — приложение,
- * из которого запустили установку APK (браузер, Telegram, файловый менеджер); оба могут быть пустыми.
- * Даты — миллисекунды с 1970 года (0 — неизвестно).
+ * One app in the list.
+ * [installer] is the package that installed the app (Google Play, F-Droid). [initiator] is the app that started the
+ * installation of the APK (a browser, Telegram, a file manager). Both can be empty.
+ * The dates are milliseconds since 1970 (0 means unknown).
  */
 data class AppInfo(
     val label: String,
@@ -20,7 +20,10 @@ data class AppInfo(
     val source: Source get() = Source.of(installer, initiator, system)
 }
 
-/** Откуда приложение: магазин, APK-файл, предустановлено или неизвестно. */
+/** Stands in for the installer of a removable app that came with the phone. Android records no installer for it. */
+const val PRELOADED = "preinstalled"
+
+/** Where the app comes from: a store, an APK, preinstalled, or unknown. */
 enum class Source(val title: Int, val color: Int, val stores: List<String> = emptyList()) {
     PLAY(R.string.src_play, 0xFF34A853.toInt(), listOf("com.android.vending")),
     FDROID(R.string.src_fdroid, 0xFF1976D2.toInt(), listOf(
@@ -34,12 +37,12 @@ enum class Source(val title: Int, val color: Int, val stores: List<String> = emp
     APPGALLERY(R.string.src_appgallery, 0xFFCF0A2C.toInt(), listOf("com.huawei.appmarket")),
     AMAZON(R.string.src_amazon, 0xFFFF9900.toInt(), listOf("com.amazon.venezia")),
     APK(R.string.src_apk, 0xFFF9A825.toInt()),
-    PREINSTALLED(R.string.src_preinstalled, 0xFF78909C.toInt()),
+    PREINSTALLED(R.string.src_preinstalled, 0xFF78909C.toInt(), listOf(PRELOADED)),
     OTHER(R.string.src_other, 0xFF8D6E63.toInt()),
     UNKNOWN(R.string.src_unknown, 0xFF9E9E9E.toInt());
 
     companion object {
-        /** Системные установщики APK: приложение поставили из файла. */
+        /** The package installers of Android: the app was installed from a file. */
         val PACKAGE_INSTALLERS = setOf(
             "com.android.packageinstaller", "com.google.android.packageinstaller",
             "com.miui.packageinstaller", "com.samsung.android.packageinstaller",

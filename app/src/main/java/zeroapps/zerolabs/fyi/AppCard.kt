@@ -65,10 +65,20 @@ object AppCard {
             val owned = if (subject.isApp) LibraryStore.find(a, subject.id) else null
             val lines = subject.info + if (subject.hasPlayDetails) emptyList() else playDetails(a, subject, owned, installed)
             val iconUrl = subject.iconUrl.ifEmpty { owned?.iconUrl.orEmpty() }
+            val update = if (installed != null) CardUpdate.load(a, subject.id) else null
             a.runOnUiThread {
-                if (!a.isDestroyed) build(a, subject, lines, iconUrl, installed, version ?: Version("", 0), changed)
+                if (!a.isDestroyed) build(a, subject, withNewVersion(lines, update), iconUrl, installed, version ?: Version("", 0), update, changed)
             }
         }.start()
+    }
+
+    /* [ZeroLabs] 2026-12-20 1:30 PM - added: update details on the card */
+    /** Show "old → new" in the version line while an update is waiting. */
+    private fun withNewVersion(lines: List<Pair<Int, String>>, card: CardUpdate?): List<Pair<Int, String>> {
+        val update = card?.update ?: return lines
+        return lines.map { (label, value) ->
+            if (label == R.string.d_version) label to update.oldVersion + " → " + update.newVersion else label to value
+        }
     }
 
     private fun installed(a: Activity, pkg: String): PackageInfo? = try {
@@ -80,24 +90,27 @@ object AppCard {
     /* [ZeroLabs] 2026-12-19 11:29 PM - added: Play library details on every card */
     private fun playDetails(a: Activity, subject: CardSubject, owned: LibraryItem?, installed: PackageInfo?): List<Pair<Int, String>> {
         if (!subject.isApp) return emptyList()
+        /* [ZeroLabs] 2026-12-20 3:02 PM - edited: say when Play removed the app */
+        val gone = owned?.gone == true || (installed != null && subject.id in UpdateStore.removed(a))
+        val store = R.string.lib_store to if (gone) a.getString(R.string.lib_gone) else ""
         if (owned == null) {
             // Without a synced library the answer is unknown. For system apps it says nothing useful.
             val system = installed != null && isSystem(installed)
-            if (system || LibraryStore.ownedApps(a).isEmpty()) return emptyList()
-            return listOf(R.string.card_owned to a.getString(R.string.card_not_owned))
+            if (system || LibraryStore.ownedApps(a).isEmpty()) return listOf(store)
+            return listOf(R.string.card_owned to a.getString(R.string.card_not_owned), store)
         }
         val date = DateFormat.getDateInstance(DateFormat.LONG).format(Date(owned.acquired))
         return listOf(
             R.string.card_owned to if (owned.acquired > 0) a.getString(R.string.card_since, date) else a.getString(R.string.card_yes),
             R.string.lib_price to if (owned.paid) owned.priceText else "",
-            R.string.lib_store to if (owned.gone) a.getString(R.string.lib_gone) else "",
+            store,
         )
     }
 
     private fun px(a: Activity, v: Float) = Ui.dp(a, v).toInt()
 
     private fun build(a: Activity, subject: CardSubject, lines: List<Pair<Int, String>>, iconUrl: String, installed: PackageInfo?,
-                      version: Version, changed: () -> Unit) {
+                      version: Version, update: CardUpdate?, changed: () -> Unit) {
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(a, 22f), px(a, 22f), px(a, 22f), px(a, 8f))
@@ -106,15 +119,21 @@ object AppCard {
             .setView(ScrollView(a).apply { addView(box) })
             .setNegativeButton(R.string.close, null)
             .create()
-        box.addView(head(a, subject, iconUrl, installed != null))
+        val head = head(a, subject, iconUrl, installed != null)
+        if (update != null) head.addView(update.star(a), LinearLayout.LayoutParams(px(a, 48f), px(a, 48f)))
+        box.addView(head)
         box.addView(info(a, lines), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(a, 16f) })
+        update?.update?.let { waiting ->
+            addDivider(a, box)
+            box.addView(update.whatsNew(a, waiting))
+        }
         addNotes(a, box, dialog, subject, version, changed)
-        addActions(a, box, dialog, subject, installed)
+        addActions(a, box, dialog, subject, installed, update)
         dialog.show()
         Ui.glassDialog(dialog)
     }
 
-    private fun head(a: Activity, subject: CardSubject, iconUrl: String, installed: Boolean): View {
+    private fun head(a: Activity, subject: CardSubject, iconUrl: String, installed: Boolean): LinearLayout {
         val head = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
         val size = px(a, 60f)
         head.addView(if (installed) localIcon(a, subject.id, size) else PictureView(a, 14f).apply {
@@ -214,9 +233,13 @@ object AppCard {
     /* [ZeroLabs] 2026-12-19 11:35 PM - edited: main actions as icon tiles */
     private class Action(val icon: Int, val title: Int, val run: () -> Unit)
 
-    private fun addActions(a: Activity, box: LinearLayout, dialog: AlertDialog, subject: CardSubject, installed: PackageInfo?) {
+    private fun addActions(a: Activity, box: LinearLayout, dialog: AlertDialog, subject: CardSubject, installed: PackageInfo?,
+                           update: CardUpdate?) {
         val pkg = subject.id
         val tiles = ArrayList<Action>()
+        update?.update?.let { waiting ->
+            tiles += Action(R.drawable.ic_update, R.string.up_update) { UpdateRunService.start(a, listOf(waiting)) }
+        }
         if (installed != null && a.packageManager.getLaunchIntentForPackage(pkg) != null)
             tiles += Action(R.drawable.ic_open, R.string.open_app) { Store.launch(a, pkg) }
         subject.openStore?.let { open -> tiles += Action(R.drawable.ic_store, R.string.open_store, open) }
@@ -232,6 +255,7 @@ object AppCard {
         }
 
         addDivider(a, box)
+        for ((icon, title, run) in update?.actions(a).orEmpty()) addRow(a, box, dialog, Action(icon, title, run))
         subject.extra?.let { (title, run) -> addRow(a, box, dialog, Action(R.drawable.ic_copy, title, run)) }
         val copy = if (subject.isApp) Action(R.drawable.ic_copy, R.string.copy_pkg) { copy(a, pkg) }
         else Action(R.drawable.ic_copy, R.string.lib_copy_title) { copy(a, subject.title) }

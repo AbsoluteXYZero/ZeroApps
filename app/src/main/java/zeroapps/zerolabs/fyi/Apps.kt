@@ -6,22 +6,22 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 
-/** Установленные приложения из PackageManager. */
+/** The installed apps from PackageManager. */
 object Apps {
-    /** Меньше стольких изменившихся приложений опрашиваем прямо в этом потоке — пул потоков дороже. */
+    /** Read fewer changed apps than this in the current thread. A thread pool costs more. */
     private const val INLINE = 8
 
     /**
-     * Запись из [known], если приложение с тех пор не менялось (тот же [lastUpdate] и [versionCode]) — тогда название
-     * и источник не спрашиваем у системы заново; null — читать заново.
+     * The entry from [known] if the app did not change since then (same [lastUpdate] and [versionCode]). Then the name
+     * and the source do not need a new request to Android. null means: read the app again.
      */
     fun reusable(known: Map<String, AppInfo>, pkg: String, lastUpdate: Long, versionCode: Long): AppInfo? =
         known[pkg]?.takeIf { it.lastUpdate == lastUpdate && it.versionCode == versionCode }
 
     /**
-     * Все приложения; системные без обновлений из магазина отмечены [AppInfo.system].
-     * [previous] — список с прошлого раза: у неизменившихся приложений берём из него название и источник, а не читаем
-     * их заново (это самое долгое в загрузке); у остальных и при смене языка или прошивки — читаем.
+     * All apps. System apps without a store update are marked with [AppInfo.system].
+     * [previous] is the list from the last time. Unchanged apps keep their name and source from it, because reading them
+     * is the slowest part of the load. Changed apps are read again, and all apps after a change of language or firmware.
      */
     fun load(ctx: Context, previous: List<AppInfo>? = null): List<AppInfo> {
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -35,7 +35,7 @@ object Apps {
             val same = reusable(known, p.packageName, p.lastUpdateTime, versionCodeOf(p))
             if (same != null) out[i] = same else todo += i
         }
-        // название и источник — отдельный запрос к системе на каждое приложение; много — опрашиваем в несколько потоков
+        // The name and the source need one request to Android for each app. For many apps, several threads do this.
         if (todo.size <= INLINE) for (i in todo) out[i] = info(pm, list[i])
         else {
             val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
@@ -54,8 +54,9 @@ object Apps {
     private fun versionCodeOf(p: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
 
-    /** Что должно совпасть, чтобы сохранённые названия и источники ещё годились: язык и сборка прошивки. */
-    private fun stamp() = java.util.Locale.getDefault().toLanguageTag() + "|" + Build.FINGERPRINT
+    /** The saved names and sources are valid only while this stays the same: the language and the firmware build. */
+    /* [ZeroLabs] 2026-12-20 3:06 PM - edited: new last part, so that all sources are read again */
+    private fun stamp() = java.util.Locale.getDefault().toLanguageTag() + "|" + Build.FINGERPRINT + "|preloaded|adb"
 
     private fun stampFile(ctx: Context) = java.io.File(ctx.cacheDir, "apps.stamp")
 
@@ -63,7 +64,7 @@ object Apps {
 
     private fun cacheFile(ctx: Context) = java.io.File(ctx.cacheDir, "apps.json")
 
-    /** Список с прошлого запуска — чтобы показать его сразу, пока свежий собирается в фоне. */
+    /** The list from the last start. It shows immediately, while the new list loads in the background. */
     fun cached(ctx: Context): List<AppInfo>? = runCatching {
         val a = org.json.JSONArray(cacheFile(ctx).readText())
         (0 until a.length()).map { i ->
@@ -88,6 +89,17 @@ object Apps {
         false
     }
 
+    /* [ZeroLabs] 2026-12-20 1:38 PM - added: recognize removable preinstalled apps */
+    /**
+     * Phone makers install some of their apps like normal apps, so that the user can remove them. Android then reports
+     * no installer and no system flag. Such an app has the same signature as a system app.
+     */
+    private fun isPreloaded(pm: PackageManager, pkg: String): Boolean =
+        pm.getInstalledApplications(0).any { other ->
+            other.flags and ApplicationInfo.FLAG_SYSTEM != 0 && other.packageName != pkg &&
+                pm.checkSignatures(pkg, other.packageName) == PackageManager.SIGNATURE_MATCH
+        }
+
     internal fun info(pm: PackageManager, p: PackageInfo): AppInfo? {
         val ai = p.applicationInfo ?: return null
         val system = ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
@@ -103,10 +115,14 @@ object Apps {
                 installer = pm.getInstallerPackageName(p.packageName).orEmpty()
             }
         } catch (e: Exception) {
-            // пакет удалили во время сканирования — источник просто неизвестен
+            // The package was removed during the scan, so the source is unknown.
         }
-        // «инициатор» совпадает с установщиком, когда ставили прямо из магазина — не дублируем
+        /* [ZeroLabs] 2026-12-20 3:06 PM - edited: an adb install counts as an APK */
+        // adb install records no installer, only the initiator com.android.shell. The next line would clear that too.
+        if (installer.isEmpty() && initiator in Source.PACKAGE_INSTALLERS) installer = initiator
+        // For an install directly from a store, the initiator is the installer. Do not store it twice.
         if (initiator == installer || initiator in Source.PACKAGE_INSTALLERS) initiator = ""
+        if (installer.isEmpty() && initiator.isEmpty() && !system && isPreloaded(pm, p.packageName)) installer = PRELOADED
         return AppInfo(
             label = ai.loadLabel(pm).toString().trim().ifEmpty { p.packageName },
             pkg = p.packageName,
@@ -120,7 +136,7 @@ object Apps {
         )
     }
 
-    /** Название приложения по пакету (для «через Telegram»); если не установлено — сам пакет. */
+    /** The name of an app by its package (for "via Telegram"). The package itself if it is not installed. */
     fun labelOf(ctx: Context, pkg: String): String = try {
         val pm = ctx.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()

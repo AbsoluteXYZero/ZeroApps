@@ -117,6 +117,8 @@ internal class ProtoMessage(data: ByteArray) {
     fun flag(field: Int): Boolean = number(field) != 0L
     fun data(field: Int): ByteArray? = fields.lastOrNull { it.number == field }?.data
     fun text(field: Int): String = data(field)?.toString(Charsets.UTF_8).orEmpty()
+    fun texts(field: Int): List<String> =
+        fields.filter { it.number == field }.mapNotNull { it.data }.map { it.toString(Charsets.UTF_8) }
     fun message(field: Int): ProtoMessage? = data(field)?.let { ProtoMessage(it) }
     fun messages(field: Int): List<ProtoMessage> =
         fields.filter { it.number == field }.mapNotNull { it.data }.map { ProtoMessage(it) }

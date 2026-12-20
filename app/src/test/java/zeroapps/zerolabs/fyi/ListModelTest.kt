@@ -37,9 +37,9 @@ class AppsReuseTest {
     }
 
     @Test fun rereadsWhenUpdatedReinstalledOrNew() {
-        org.junit.Assert.assertNull(Apps.reusable(known, "org.telegram", 6, 100))   // обновили
-        org.junit.Assert.assertNull(Apps.reusable(known, "org.telegram", 5, 101))   // другая версия
-        org.junit.Assert.assertNull(Apps.reusable(known, "org.new", 5, 100))        // нового в кэше нет
+        org.junit.Assert.assertNull(Apps.reusable(known, "org.telegram", 6, 100))   // updated
+        org.junit.Assert.assertNull(Apps.reusable(known, "org.telegram", 5, 101))   // another version
+        org.junit.Assert.assertNull(Apps.reusable(known, "org.new", 5, 100))        // not in the cache yet
         org.junit.Assert.assertNull(Apps.reusable(emptyMap(), "org.telegram", 5, 100))
     }
 }

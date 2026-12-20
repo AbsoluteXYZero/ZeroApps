@@ -25,6 +25,22 @@ internal class PurchasePage(val purchases: List<Purchase>, val nextOffset: Int?)
 
 internal data class AppDetails(val title: String, val creator: String, val iconUrl: String, val game: Boolean)
 
+/** What Play says about the newest version of an app for one device. */
+internal data class UpdateInfo(
+    /** Name of the app on its Play page. It can differ from the name on the phone. */
+    val title: String,
+    val versionCode: Long,
+    val versionName: String,
+    val notes: String,
+    val released: String,
+    val size: Long,
+    val permissions: List<String>,
+    /** The account takes part in the beta program of the app. */
+    val beta: Boolean,
+    /** 1 means available; 0 means that Play did not say. */
+    val restriction: Int,
+)
+
 /** The requests to the Play servers that the library needs. All of them block, so call them from a worker thread. */
 internal class PlayApi(ctx: Context, private val account: PlayAccount) {
     companion object {
@@ -43,6 +59,7 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
         private const val PAYLOAD_BULK_DETAILS = 19
         private const val PAYLOAD_DEVICE_CONFIG = 28
         private const val ICON_IMAGE = 4L
+        private const val UPDATES_PER_REQUEST = 50
 
         /** Reads a ResponseWrapper and returns its payload. An error message from the server becomes an exception. */
         fun payload(reply: ByteArray): ProtoMessage {
@@ -75,6 +92,26 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
                 val document = entry.message(1) ?: continue
                 val details = detailsOf(document) ?: continue
                 found[document.text(1)] = details
+            }
+            return found
+        }
+
+        fun parseUpdateInfo(payload: ProtoMessage): Map<String, UpdateInfo> {
+            val found = HashMap<String, UpdateInfo>()
+            for (entry in payload.message(PAYLOAD_BULK_DETAILS)?.messages(1).orEmpty()) {
+                val document = entry.message(1) ?: continue
+                val app = document.message(13)?.message(1) ?: continue
+                found[document.text(1)] = UpdateInfo(
+                    title = document.text(5),
+                    versionCode = app.number(3) and 0xFFFFFFFFL,
+                    versionName = app.text(4),
+                    notes = app.text(15),
+                    released = app.text(16),
+                    size = app.number(9),
+                    permissions = app.texts(10),
+                    beta = app.message(35)?.flag(2) ?: false,
+                    restriction = document.message(9)?.number(5)?.toInt() ?: 0,
+                )
             }
             return found
         }
@@ -185,6 +222,20 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
         return parseBulkDetails(post("bulkDetails", request))
     }
 
+    /**
+     * The newest version of each app for a device. [updateCheck] asks the way an update check does: the
+     * answer then has the version, but not the release notes.
+     */
+    fun updateInfo(packages: List<String>, updateCheck: Boolean): Map<String, UpdateInfo> {
+        val path = if (updateCheck) "bulkDetails?au=1" else "bulkDetails"
+        val found = HashMap<String, UpdateInfo>()
+        for (chunk in packages.sorted().chunked(UPDATES_PER_REQUEST)) {
+            val request = ProtoWriter().texts(1, chunk).flag(3, true)
+            found += parseUpdateInfo(payload(call(path, request.bytes())))
+        }
+        return found
+    }
+
     /** Details of one app or book, or null when the reply has no name. Throws code 404 for a removed item. */
     fun details(id: String): AppDetails? {
         val reply = payload(call("details?doc=" + Uri.encode(id), null))
@@ -218,11 +269,11 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
 
     private fun playHeaders(): Map<String, String> {
         val headers = profile.headers().toMutableMap()
+        headers["Authorization"] = "GoogleLogin auth=$token"
         headers["X-DFE-Device-Id"] = account.deviceId
         if (account.consistencyToken.isNotEmpty())
             headers["X-DFE-Device-Checkin-Consistency-Token"] = account.consistencyToken
         if (account.configToken.isNotEmpty()) headers["X-DFE-Device-Config-Token"] = account.configToken
-        headers["Authorization"] = "GoogleLogin auth=$token"
         return headers
     }
 

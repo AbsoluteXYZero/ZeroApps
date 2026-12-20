@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <ListView
+    <!-- [ZeroLabs] 2026-12-20 3:02 PM - edited: narrower fast scroll area -->
+    <zeroapps.zerolabs.fyi.AppListView
         android:id="@+id/list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -15,13 +16,13 @@
         android:listSelector="@android:color/transparent"
         android:scrollbarStyle="outsideOverlay" />
 
-    <!-- затемнение под строкой состояния и панелью, чтобы прокручиваемое не мешало читать -->
+    <!-- A shade behind the status bar and the bar, so that the scrolled content does not disturb the text -->
     <View
         android:id="@+id/topScrim"
         android:layout_width="match_parent"
         android:layout_height="120dp" />
 
-    <!-- плавающая стеклянная панель сверху -->
+    <!-- The floating bar at the top -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
@@ -39,7 +40,7 @@
             android:paddingLeft="10dp"
             android:paddingRight="6dp">
 
-            <!-- шапка — это строка поиска: лупа слева, подсказка, меню справа -->
+            <!-- The header is the search bar: the magnifier on the left, the hint, the menu on the right -->
             <ImageButton android:id="@+id/btnSearch" style="@style/BarButton"
                 android:contentDescription="@string/search" android:src="@drawable/ic_search" />
 
@@ -53,44 +54,28 @@
                 android:text="@string/search_apps"
                 android:textSize="17sp" />
 
-            <ImageButton android:id="@+id/btnMore" style="@style/BarButton"
-                android:contentDescription="@string/more" android:src="@drawable/ic_more" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/searchBox"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingLeft="18dp"
-            android:paddingRight="6dp"
-            android:visibility="gone">
-
-            <ImageView
-                android:id="@+id/searchIcon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:alpha="0.7"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_search" />
-
+            <!-- [ZeroLabs] 2026-12-20 1:43 PM - edited: search field inside the bar -->
+            <!-- While searching, the field takes the place of the title, and the close button the place of the menu. -->
             <EditText
                 android:id="@+id/searchField"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginLeft="12dp"
                 android:layout_weight="1"
                 android:background="@null"
                 android:hint="@string/search_hint"
                 android:imeOptions="actionSearch"
                 android:importantForAutofill="no"
                 android:inputType="text"
-                android:textSize="16sp" />
+                android:paddingLeft="4dp"
+                android:textSize="17sp"
+                android:visibility="gone" />
+
+            <ImageButton android:id="@+id/btnMore" style="@style/BarButton"
+                android:contentDescription="@string/more" android:src="@drawable/ic_more" />
 
             <ImageButton android:id="@+id/btnSearchClose" style="@style/BarButton"
-                android:contentDescription="@string/close" android:src="@drawable/ic_close" />
+                android:contentDescription="@string/close" android:src="@drawable/ic_close"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

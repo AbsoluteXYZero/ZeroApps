@@ -15,6 +15,10 @@ object Notifier {
 
     const val ID_SCAN = 1
     const val ID_LIBRARY = 5
+    const val ID_UPDATES = 7
+    /** The main screen opens with the updates list. */
+    const val EXTRA_UPDATES = "updates"
+    private const val UPDATES = "updates"
     private const val ID_SUMMARY = 2
     private const val ID_NO_CHANGE = 3
     private const val ID_ERROR = 4
@@ -30,7 +34,8 @@ object Notifier {
         val changes = NotificationChannel(CHANGES, ctx.getString(R.string.nt_changes), NotificationManager.IMPORTANCE_HIGH)
         val scan = NotificationChannel(SCAN, ctx.getString(R.string.nt_scan), NotificationManager.IMPORTANCE_LOW)
         val errors = NotificationChannel(ERRORS, ctx.getString(R.string.nt_errors), NotificationManager.IMPORTANCE_HIGH)
-        manager(ctx).createNotificationChannels(listOf(changes, scan, errors))
+        val updates = NotificationChannel(UPDATES, ctx.getString(R.string.nt_priority), NotificationManager.IMPORTANCE_HIGH)
+        manager(ctx).createNotificationChannels(listOf(changes, updates, scan, errors))
     }
 
     private fun builder(ctx: Context, channel: String, text: String): Notification.Builder {
@@ -82,6 +87,23 @@ object Notifier {
             .setProgress(total, done, total == 0)
             .build()
     }
+
+    /* [ZeroLabs] 2026-12-20 1:30 PM - added: update notifications */
+    /** Update of a starred app. A tap opens the updates list. */
+    internal fun showUpdate(ctx: Context, update: AppUpdate) {
+        val open = Intent(ctx, MainActivity::class.java).putExtra(EXTRA_UPDATES, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val text = ctx.getString(R.string.nt_update, update.label, update.oldVersion, update.newVersion)
+        val notification = builder(ctx, UPDATES, text).setContentIntent(PendingIntent.getActivity(ctx, 2, open, flags)).build()
+        // Another id than the one of the event log, which reports the finished update of the same app.
+        manager(ctx).notify(("update " + update.pkg).hashCode(), notification)
+    }
+
+    fun checkingUpdates(ctx: Context): Notification = builder(ctx, SCAN, ctx.getString(R.string.up_checking))
+        .setAutoCancel(false)
+        .setOngoing(true)
+        .setProgress(0, 0, true)
+        .build()
 
     /* [ZeroLabs] 2026-12-19 10:11 PM - added: library sync notification */
     fun library(ctx: Context, step: String): Notification {

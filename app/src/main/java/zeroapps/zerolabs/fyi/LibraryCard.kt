@@ -32,7 +32,7 @@ internal object LibraryCard {
                 R.string.lib_price to if (item.paid) item.priceText else "",
                 R.string.d_version to installedVersion(a, item),
                 R.string.d_source to installedSource(a, item),
-                R.string.lib_store to if (item.gone) a.getString(R.string.lib_gone) else "",
+                R.string.lib_store to if (item.gone || item.id in UpdateStore.removed(a)) a.getString(R.string.lib_gone) else "",
                 (if (item.kind == ItemKind.APP) R.string.log_package else R.string.lib_id) to item.id,
             ),
             hasPlayDetails = true,

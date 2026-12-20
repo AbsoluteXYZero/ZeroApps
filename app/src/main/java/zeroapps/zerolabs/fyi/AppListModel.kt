@@ -1,8 +1,8 @@
 package zeroapps.zerolabs.fyi
 
 /**
- * Кэши для перерисовки списка: render() вызывается на каждый символ поиска и каждое нажатие на фильтр,
- * поэтому сортировка и строки для поиска не должны считаться заново.
+ * Caches for drawing the list again. render() runs for each typed character and each tap on a filter,
+ * so it must not sort the apps or build the search texts again.
  */
 internal class ListModel {
     private var base: List<AppInfo>? = null
@@ -10,8 +10,8 @@ internal class ListModel {
     private val haystack = HashMap<String, String>()
 
     /**
-     * [apps] по алфавиту. Сортировка запоминается для того же списка (тот же объект); отфильтрованный
-     * потом список остаётся отсортированным, поэтому фильтры сортировать заново не нужно.
+     * [apps] in alphabetical order. The result is kept for the same list object. A list that is filtered
+     * later stays sorted, so the filters do not need to sort again.
      */
     fun sorted(apps: List<AppInfo>): List<AppInfo> {
         if (apps !== base) {
@@ -22,7 +22,7 @@ internal class ListModel {
         return sorted
     }
 
-    /** Подходит ли [a] под запрос [q] (уже в нижнем регистре): название, пакет или заметка ([note] — лениво). */
+    /** True if [a] matches the query [q] (in lower case): name, package, or note. [note] is read only when needed. */
     fun matches(a: AppInfo, q: String, note: () -> String): Boolean {
         val h = haystack.getOrPut(a.pkg) { a.label.lowercase() + "\u0000" + a.pkg.lowercase() }
         return q in h || q in note().lowercase()

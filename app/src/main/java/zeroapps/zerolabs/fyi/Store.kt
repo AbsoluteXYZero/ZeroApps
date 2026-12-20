@@ -7,9 +7,9 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 
-/** Открыть приложение там, откуда его можно поставить заново, или его системные сведения. */
+/** Open an app in the place that can install it again, or open its page in the Android settings. */
 object Store {
-    /** Страница приложения в его магазине; если магазина нет — любой, кто умеет market://, иначе поиск в браузере. */
+    /** The page of the app in its store. Without a store: any app that handles market://, or else a web search. */
     fun open(ctx: Context, a: AppInfo) {
         val pkg = a.pkg
         val tries = ArrayList<Intent>()
@@ -35,14 +35,24 @@ object Store {
                 ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             } catch (e: ActivityNotFoundException) {
-                // пробуем следующий способ
+                // Try the next method.
             } catch (e: SecurityException) {
             }
         }
         Toast.makeText(ctx, R.string.no_store, Toast.LENGTH_SHORT).show()
     }
 
-    /** Системная карточка «О приложении». */
+    /** The app's page in the Play Store, where its Update button is. */
+    fun openPlay(ctx: Context, pkg: String) {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending")
+        try {
+            ctx.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(ctx, R.string.no_store, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The "App info" page of Android. */
     fun details(ctx: Context, pkg: String) {
         try {
             ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))

@@ -53,7 +53,7 @@
     <string name="src_galaxy">Galaxy Store</string>
     <string name="src_appgallery">AppGallery</string>
     <string name="src_amazon">Amazon Appstore</string>
-    <string name="src_apk">APK file</string>
+    <string name="src_apk">APK</string>
     <string name="src_apk_via">APK · via %s</string>
     <string name="src_preinstalled">Preinstalled</string>
     <string name="src_other">Other installer</string>
@@ -212,11 +212,81 @@
     <string name="app_history">App history</string>
 
     <!-- [ZeroLabs] 2026-12-19 11:29 PM - added: Play library details and filter -->
-    <string name="card_owned">Owned on Play</string>
+    <string name="card_owned">Play library</string>
     <string name="card_since">Since %s</string>
     <string name="card_yes">Yes</string>
-    <string name="card_not_owned">No</string>
-    <string name="owned_chip">Owned on Play</string>
-    <string name="not_owned_chip">Not owned on Play</string>
+    <string name="card_not_owned">Not in my library</string>
+    <string name="owned_chip">In my Play library</string>
+    <string name="not_owned_chip">Not in my Play library</string>
+    <string name="removed_chip">Removed from Play</string>
+    <string name="h_chip_removed">Installed apps that have no page on Google Play any more. They get no updates from Play. Play gives the same answer for an app that it does not offer for this phone or in your country. Zero Apps looks once a day.</string>
     <string name="h_chip_play">Show all apps, or only the apps that your Google account owns or does not own on Play. You can combine it with a source.</string>
+
+    <!-- [ZeroLabs] 2026-12-20 1:30 PM - added: updates list -->
+    <string name="up_title">Updates</string>
+    <string name="up_all_apps">All apps</string>
+    <string name="up_update">Update</string>
+    <string name="up_beta">Beta</string>
+    <string name="up_disabled">Disabled</string>
+    <string name="up_check_now">Check now</string>
+    <string name="up_checking">Checking for updates</string>
+    <string name="up_checked">Checked %s</string>
+    <string name="up_not_checked">Not checked yet</string>
+    <string name="up_failed">Check failed: %s</string>
+    <string name="up_approval">Google asks for your approval. Open the Play library.</string>
+    <string name="up_never">Tap Check now</string>
+    <string name="up_none">No updates</string>
+    <string name="up_ignored">Ignored</string>
+    <string name="up_ignored_text">These apps do not show updates. A skipped version comes back when a newer one is out.</string>
+    <string name="up_skipped_entry">%s (this version)</string>
+    <string name="up_deferred">Deferred</string>
+    <string name="up_deferred_text">Google Play had no Update button for these apps yet. They come back after a day or with a newer version.</string>
+    <string name="up_priority">Priority</string>
+    <string name="up_priority_text">These apps come first and send a notification when an update is available.</string>
+    <string name="up_remove">Remove</string>
+    <string name="up_star_on">Priority app</string>
+    <string name="up_star_off">Not a priority app</string>
+    <string name="up_whats_new">What\'s new</string>
+    <string name="up_no_notes">The developer gave no release notes.</string>
+    <string name="up_permissions">New permissions: %s</string>
+    <plurals name="up_new_permissions">
+        <item quantity="one">%d new permission</item>
+        <item quantity="other">%d new permissions</item>
+    </plurals>
+    <plurals name="up_minor_permissions">
+        <item quantity="one">And %d minor permission that Android grants without asking</item>
+        <item quantity="other">And %d minor permissions that Android grants without asking</item>
+    </plurals>
+    <string name="up_released">Released %s</string>
+    <string name="up_size">%d MB</string>
+    <string name="up_skip">Skip this version</string>
+    <string name="up_unskip">Show this version again</string>
+    <string name="up_ignore">Ignore updates</string>
+    <string name="up_unignore">Stop ignoring updates</string>
+    <string name="nt_priority">Updates of priority apps</string>
+    <string name="nt_update">Update available: %1$s %2$s → %3$s</string>
+
+    <!-- [ZeroLabs] 2026-12-20 2:11 PM - added: selecting and the button run -->
+    <string name="up_select_all">Select all</string>
+    <string name="up_update_selected">Update selected</string>
+    <string name="run_service">Zero Apps update button</string>
+    <string name="run_service_text">Opens the Play Store page of each app that you choose and presses Update for you. It reads only the Play Store, and only while such a run is active.</string>
+    <string name="run_permission">Let Zero Apps press Update</string>
+    <string name="run_permission_text">Zero Apps needs the accessibility permission to press the Update button in the Play Store. In the settings, open Installed apps, then Zero Apps update button, and turn it on.\n\nIt reads only the Play Store, and only during a run.\n\nIf the switch is gray, open the App info of Zero Apps, tap ⋮ and then Allow restricted settings.</string>
+    <string name="run_open_settings">Open settings</string>
+    <string name="run_only_open">Only open Play</string>
+    <string name="run_updating">Updating %s</string>
+    <string name="run_count">%1$d of %2$d</string>
+    <string name="run_stop">Stop</string>
+    <string name="run_waiting">Waiting for Play</string>
+    <string name="run_progress">Updating %d%%</string>
+    <string name="run_failed">Play did not finish the update</string>
+    <string name="run_not_started">Play did not start the download</string>
+    <string name="run_no_page">The Play page did not open</string>
+    <string name="run_press_failed">The Update button did not react</string>
+
+    <!-- [ZeroLabs] 2026-12-20 2:12 PM - added: account question at the first start -->
+    <string name="account_text">Zero Apps needs your Google account to show the updates and the Play library. The first time, it registers with Google Play as a device.</string>
+    <string name="account_choose">Choose account</string>
+    <string name="account_later">Later</string>
 </resources>

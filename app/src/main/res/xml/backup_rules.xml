@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 и ниже: всё, кроме вида (тема, прозрачность) — после переустановки он по умолчанию -->
+<!-- Android 11 and older: everything except the look (theme, transparency), which starts with the default after a new installation -->
 <full-backup-content>
     <exclude domain="sharedpref" path="ui.xml" />
     <exclude domain="sharedpref" path="play.xml" />

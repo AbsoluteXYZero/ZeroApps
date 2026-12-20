@@ -9,7 +9,7 @@ import android.os.Looper
 import android.util.LruCache
 import java.util.concurrent.Executors
 
-/** Значки приложений: рисуются в маленькие картинки в фоне и хранятся в памяти (не больше ~8 МБ). */
+/** App icons. A background thread draws them into small pictures, and memory holds them (about 8 MB at most). */
 object Icons {
     private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -19,7 +19,7 @@ object Icons {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    /** Значок из кэша; если его ещё нет — начинаем загрузку и позже вызываем [ready] (в главном потоке). */
+    /** The icon from the cache. If it is not there, start to load it and call [ready] later on the main thread. */
     fun get(ctx: Context, pkg: String, sizePx: Int, ready: () -> Unit): Bitmap? {
         cache.get(pkg)?.let { return it }
         if (pkg in missing || !pending.add(pkg)) return null
@@ -32,7 +32,7 @@ object Icons {
                     d.draw(Canvas(it))
                 }
             } catch (e: PackageManager.NameNotFoundException) {
-                null    // не установлено (удалено)
+                null    // not installed (removed)
             }
             main.post {
                 pending.remove(pkg)
@@ -43,6 +43,6 @@ object Icons {
         return null
     }
 
-    /** Список приложений изменился: заново проверяем те, которых раньше не было. */
+    /** The list of apps changed: check the apps again that were missing before. */
     fun forgetMissing() = missing.clear()
 }

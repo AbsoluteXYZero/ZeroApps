@@ -8,12 +8,12 @@ import zeroapps.zerolabs.fyi.play.LibrarySort
 import zeroapps.zerolabs.fyi.play.LibraryType
 import zeroapps.zerolabs.fyi.play.LibraryView
 
-/** Сохранённые настройки. */
+/** Saved settings. */
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     /**
-     * Вид (тема, прозрачность) — отдельно и без резервной копии Android: иначе после переустановки система
-     * возвращала прежнюю тему вместо темы по умолчанию («Как в системе»).
+     * The look (theme, transparency) has its own file, which the Android backup leaves out. Otherwise, after a new
+     * installation, Android restored the old theme in place of the default one ("as in the system").
      */
     private val ui = ctx.applicationContext.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
@@ -22,15 +22,15 @@ class Prefs(ctx: Context) {
         set(v) = ui.edit().putString("theme", v).apply()
     fun theme(): Theme = runCatching { Theme.valueOf(theme) }.getOrDefault(Theme.DEFAULT)
 
-    /** Показывать системные приложения (предустановленные, без обновлений из магазина — тоже). */
+    /** Show system apps, including preinstalled apps without a store update. */
     var showSystem by bool("show_system", false)
 
-    /** Прозрачность интерфейса (тональные поверхности слегка прозрачны). */
+    /** Transparency of the interface: tonal surfaces are slightly transparent. */
     var translucent: Boolean
         get() = ui.getBoolean("translucent", true)
         set(v) = ui.edit().putBoolean("translucent", v).apply()
 
-    /** Сила отклика вибрацией ([Haptics.Level]). */
+    /** Strength of the vibration feedback ([Haptics.Level]). */
     var haptics by str("haptics", Haptics.Level.MEDIUM.name)
     fun haptics(): Haptics.Level = runCatching { Haptics.Level.valueOf(haptics) }.getOrDefault(Haptics.Level.MEDIUM)
     var hapticsEngine by str("haptics_engine", Haptics.Engine.AUTO.name)
@@ -44,6 +44,8 @@ class Prefs(ctx: Context) {
     var rescanNext: Long
         get() = sp.getLong("rescan_next", 0)
         set(v) = sp.edit().putLong("rescan_next", v).apply()
+    /** The main screen asked for the Google account once. */
+    var accountAsked by bool("account_asked", false)
     var rescanNoChange by bool("rescan_no_change", false)
 
     /* [ZeroLabs] 2026-12-19 10:23 PM - added: filters of the Play library */

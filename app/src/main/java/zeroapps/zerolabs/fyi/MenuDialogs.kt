@@ -10,9 +10,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-// ---------- меню ----------
+// ---------- menu ----------
 
-/** Меню ⋮ — стеклянное окно под кнопкой (системное всплывающее меню стеклом не сделать). */
+/** The menu: a window below the button. The pop-up menu of Android cannot have this look. */
 internal fun MainActivity.showMenu(anchor: View) {
     val box = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -30,7 +30,7 @@ internal fun MainActivity.showMenu(anchor: View) {
         background = Ui.ripple(this@showMenu, 16f)
         setOnClickListener { dialog.dismiss(); action() }
     }, LinearLayout.LayoutParams(-1, -2))
-    /** Пункт-переключатель: галочка в цветах темы, меню не закрывается — сразу видно, что изменилось. */
+    /** A switch item: a check mark in the theme colors. The menu stays open, so that the change is visible at once. */
     fun toggle(title: Int, value: Boolean, change: (Boolean) -> Unit) = box.addView(LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(52f)
@@ -75,17 +75,17 @@ internal fun MainActivity.showMenu(anchor: View) {
     }
 }
 
-/** Тема: выбор из списка, сразу применяется. */
+/** Theme: a choice from a list that applies at once. */
 /**
- * Применить тему на месте: экран перекрашивается заново, окно «Тема» остаётся открытым и тоже перекрашивается —
- * без пересоздания экрана, поэтому без вспышки.
+ * Apply the theme in place: the screen is drawn again, and the Theme window stays open and changes its colors too.
+ * The screen is not recreated, so there is no flash.
  */
 internal fun MainActivity.applyThemeInPlace(change: () -> Unit) {
     change()
     Ui.apply(this, prefs.theme())
     setTheme(if (Ui.light) R.style.AppTheme_Light else R.style.AppTheme)
     buildUi()
-    window.decorView.requestApplyInsets()   // новые виды получают отступы под строку состояния и навигацию
+    window.decorView.requestApplyInsets()   // The new views get the space for the status bar and the navigation bar.
 }
 
 private fun MainActivity.themeDialog() {
@@ -102,7 +102,7 @@ private fun MainActivity.themeDialog() {
     Ui.glassDialog(dialog)
 }
 
-/** Содержимое окна «Тема» в текущих цветах; после смены темы — перекрасить само окно и собрать заново. */
+/** The content of the Theme window in the current colors. After a theme change, recolor the window and build it again. */
 private fun MainActivity.fillThemeBox(dialog: AlertDialog, box: LinearLayout) {
     box.removeAllViews()
     val themes = Theme.entries
@@ -131,7 +131,7 @@ private fun MainActivity.fillThemeBox(dialog: AlertDialog, box: LinearLayout) {
         }
     })
     box.addView(group)
-    // прозрачность всего интерфейса — отдельно от цветов темы
+    // The transparency of the interface, separate from the theme colors
     box.addView(View(this).apply { setBackgroundColor(Ui.ink(0x22)) },
         LinearLayout.LayoutParams(-1, dp(1f)).apply { topMargin = dp(8f); bottomMargin = dp(4f) })
     box.addView(LinearLayout(this).apply {
@@ -159,7 +159,7 @@ private fun MainActivity.fillThemeBox(dialog: AlertDialog, box: LinearLayout) {
     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
 }
 
-/** Вибрация: сила отклика или «Выключена»; при выборе сразу проигрывается пример. */
+/** Vibration: the strength, or "Off". A choice plays an example at once. */
 private fun MainActivity.hapticsDialog() {
     val levels = Haptics.Level.entries
     val box = LinearLayout(this).apply {
@@ -176,13 +176,13 @@ private fun MainActivity.hapticsDialog() {
         isEnabled = Haptics.available() || l == Haptics.Level.OFF
         setOnClickListener {
             Haptics.setLevel(l)
-            // пример: щелчок и «открытие окна»
+            // Example: a click and the "window opens" effect
             Haptics.play(Haptics.Kind.TAP)
             main.postDelayed({ Haptics.play(Haptics.Kind.OPEN) }, 220)
         }
     })
     box.addView(group)
-    // как уровень работает на этом телефоне: у эффектов производителя сила одна — уровень меняет, на что откликаться
+    // How the level works on this phone. Manufacturer effects have one strength, so the level selects what vibrates.
     val how = TextView(this)
     fun explain() {
         how.text = if (!Haptics.available()) getString(R.string.hap_none) else getString(when (Haptics.effective()) {
@@ -192,7 +192,7 @@ private fun MainActivity.hapticsDialog() {
         })
     }
     explain()
-    // способ вибрации — с пометкой, что поддерживает этот телефон; при выборе — пример
+    // The vibration method, with a mark for what this phone supports. A choice plays an example.
     if (Haptics.available()) {
         box.addView(TextView(this).apply {
             setText(R.string.hap_engine); textSize = 14f; setTextColor(Ui.primary); typeface = Ui.medium

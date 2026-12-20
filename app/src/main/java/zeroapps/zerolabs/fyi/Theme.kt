@@ -1,8 +1,8 @@
 package zeroapps.zerolabs.fyi
 
 /**
- * Тема оформления, в порядке списка в окне «Тема». [SYSTEM] — тёмная или светлая, как в настройках Android;
- * [STANDARD] — тёмная (имя в настройках прежнее, чтобы выбранная тема сохранилась).
+ * The themes, in the order of the Theme window. [SYSTEM] is dark or light, as set in Android.
+ * [STANDARD] is dark. It keeps its old name in the settings, so that a saved choice stays valid.
  */
 enum class Theme(val title: Int) {
     SYSTEM(R.string.th_system),
@@ -12,7 +12,7 @@ enum class Theme(val title: Int) {
     AMOLED(R.string.th_amoled);
 
     companion object {
-        /** Тема по умолчанию. */
-        val DEFAULT: Theme get() = SYSTEM   // тёмная или светлая — как в настройках Android
+        /** The default theme. */
+        val DEFAULT: Theme get() = SYSTEM   // dark or light, as set in Android
     }
 }

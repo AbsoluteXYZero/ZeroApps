@@ -62,6 +62,15 @@ class PlayTest {
         assertEquals(mapOf("com.app" to AppDetails("App", "Maker", "https://icon", true)), details)
     }
 
+    @Test fun readsUpdateInfo() {
+        val app = ProtoWriter().number(3, 210).text(4, "2.1.0").number(9, 84_000_000).text(10, "p.A").text(10, "p.B")
+            .text(15, "Fixes").text(16, "Dec 18, 2026").message(35, ProtoWriter().flag(2, true))
+        val document = ProtoWriter().text(1, "com.app").text(5, "App").message(9, ProtoWriter().number(5, 1)).message(13, ProtoWriter().message(1, app))
+        val payload = ProtoWriter().message(19, ProtoWriter().message(1, ProtoWriter().message(1, document)))
+        val expected = UpdateInfo("App", 210, "2.1.0", "Fixes", "Dec 18, 2026", 84_000_000, listOf("p.A", "p.B"), beta = true, restriction = 1)
+        assertEquals(mapOf("com.app" to expected), PlayApi.parseUpdateInfo(ProtoMessage(payload.bytes())))
+    }
+
     @Test fun serverMessageBecomesAnError() {
         val reply = ProtoWriter().message(2, ProtoWriter().text(2, "DF-DFERH-01")).bytes()
         val error = assertThrows(PlayException::class.java) { PlayApi.payload(reply) }

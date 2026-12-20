@@ -31,6 +31,8 @@ class StartReceiver : BroadcastReceiver() {
         val expected = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         if (!expected) return
         Rescan.ensure(ctx)
+        // After a restart, give the phone a few minutes before the first update check.
+        UpdateService.schedule(ctx, delay = 5 * 60 * 1000L)
         inBackground(ctx) { Notifier.show(ctx, EventLog.sync(ctx)) }
     }
 }

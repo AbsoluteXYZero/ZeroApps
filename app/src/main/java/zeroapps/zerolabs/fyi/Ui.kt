@@ -10,11 +10,11 @@ import zeroapps.zerolabs.fyi.uikit.M3Dialog
 import zeroapps.zerolabs.fyi.uikit.M3Surface
 
 /**
- * Цвета, шрифты и оформление Zero Apps. Сам Material 3 Expressive (схема цветов, поверхности, окна) — в общем
- * наборе android-ui-kit ([M3]); здесь — темы Zero Apps поверх него и короткие имена для остального кода.
+ * Colors, fonts and look of Zero Apps. Material 3 Expressive itself (colors, surfaces, windows) is in the shared
+ * android-ui-kit ([M3]). This file has the Zero Apps themes on top of it, and short names for the other code.
  */
 object Ui {
-    /** Material 3 Expressive: тональные поверхности, крупные формы. */
+    /** Material 3 Expressive: tonal surfaces and large shapes. */
     const val EXPRESSIVE = true
 
     val primary get() = M3.primary
@@ -54,7 +54,7 @@ object Ui {
     val heavy: Typeface get() = M3.heavy
     val regular: Typeface get() = M3.regular
 
-    /** Какая тема Zero Apps применена сейчас (null — ещё никакая). */
+    /** The applied Zero Apps theme (null: none yet). */
     var theme: Theme? = null; private set
 
     private fun mode(t: Theme) = when (t) {
@@ -69,7 +69,7 @@ object Ui {
         if (theme == null) apply(ctx, Prefs(ctx).theme())
     }
 
-    /** Тема [t] с учётом системного тёмного режима (для [Theme.SYSTEM]). */
+    /** The theme [t] after a look at the dark mode of Android (for [Theme.SYSTEM]). */
     fun resolve(ctx: Context, t: Theme): Theme = when (M3.resolve(ctx, mode(t))) {
         M3.Mode.LIGHT -> Theme.LIGHT
         M3.Mode.GRAPHITE -> Theme.GRAPHITE
@@ -98,11 +98,11 @@ object Ui {
         get() = M3Dialog.onAllClosed
         set(v) { M3Dialog.onAllClosed = v }
 
-    /** Оформить окно: тональный фон, размытие экрана позади (Android 12+), щелчки, мягкие края. */
+    /** Style a window: tonal background, blur of the screen behind it (Android 12 and newer), clicks, soft edges. */
     fun glassDialog(d: AlertDialog) = M3Dialog.style(d)
 }
 
-/** Поверхность карточек, панелей и окон — из набора ([M3Surface]). */
+/** Surface of cards, bars and windows, from the kit ([M3Surface]). */
 typealias GlassDrawable = M3Surface
-/** Фон окна с мягкими цветными пятнами — из набора ([M3Background]). */
+/** Window background with soft colored spots, from the kit ([M3Background]). */
 typealias AuroraDrawable = M3Background
