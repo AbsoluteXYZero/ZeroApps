@@ -4,8 +4,23 @@ Zero Apps shows all apps on your Android phone, where each app came from, and wh
 
 Based on [AppShelf](https://github.com/Xtratter/appshelf) 1.38.3, commit `9232357fe716848fe9eaefffd0daf95051d455a4`.
 
+## Why Zero Apps
+
+The Google Play Store leaves gaps in how it handles your apps. Zero Apps fills them.
+
+**Disabled apps miss updates.** Android disables apps that you do not use often. The Play Store does not update disabled apps. When you open such an app again, it can be many versions old. Zero Apps shows updates for disabled apps too, and it can enable and update them for you.
+
+**Turned-off auto-updates still show.** You can turn off auto-update for one app in the Play Store. That app still shows in the Play Store's update list, so **Update all** also updates it. Zero Apps lets you ignore an app or skip one version. Then you can update everything else safely with **Update selected**.
+
+**A complete history.** The Event log records each install, update and removal, also when Zero Apps is closed.
+
+**Notes for each version.** Notes help when you troubleshoot, develop, or compare apps to find the right one. For example, write why an app did not work for you, or that you want to try it from another source.
+
+**A Play library that you can search.** The Play Store's list of your past apps is slow to scroll and has no useful search. With thousands of apps, an old app is hard to find if you remember only its icon or its purpose. Zero Apps shows your whole library in one list, with search, filters and sorting. Each item shows the date when your account got it. If you know that you bought an app about 4 years ago, sort by date and go to that year. The list includes all item types: apps, games, movies, TV seasons and episodes, books, in-app items, subscriptions, top-ups, Play credit, Play Points and vouchers. It shows what you spent in total, or for the types that you select.
+
 ## Contents
 
+- [Why Zero Apps](#why-zero-apps)
 - [Features](#features)
   - [App list](#app-list)
   - [Filters and sorting](#filters-and-sorting)
@@ -109,7 +124,7 @@ Zero Apps never downloads or installs an APK. The Play Store does the update.
 
 The Play library shows all items that your Google account got on Google Play. This includes items from many years ago.
 
-- Types: apps, games, movies, TV seasons and episodes, books, in-app items and subscriptions.
+- Types: apps, games, movies, TV seasons and episodes, books, in-app items, subscriptions, top-ups, Play credit, Play Points and vouchers.
 - Filters: type, paid or free, installed or not installed.
 - Sort: date added, last purchase, name, creator, price or number of purchases.
 - Search: name, creator or package.
