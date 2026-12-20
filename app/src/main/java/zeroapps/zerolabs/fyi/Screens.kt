@@ -41,15 +41,17 @@ internal fun Activity.titleBar(title: Int): LinearLayout {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(px(8f), px(8f), px(8f), 0)
     }
-    bar.addView(TextView(this).apply {
-        text = "←"
-        textSize = 24f
-        gravity = Gravity.CENTER
-        setTextColor(Ui.TEXT)
+    /* [ZeroLabs] 2026-12-20 3:30 PM - edited: chevron without a container */
+    bar.addView(ImageView(this).apply {
+        setImageResource(R.drawable.ic_back)
+        imageTintList = ColorStateList.valueOf(Ui.TEXT)
+        val inset = px(10f)
+        setPadding(inset, inset, inset, inset)
+        foreground = Ui.ripple(this@titleBar, 100f)
         contentDescription = getString(R.string.back)
-        background = Ui.ripple(this@titleBar, 100f)
         setOnClickListener { finish() }
-    }, LinearLayout.LayoutParams(px(48f), px(48f)))
+        Haptics.onClick(this)
+    }, LinearLayout.LayoutParams(px(48f), px(48f)).apply { rightMargin = px(8f) })
     bar.addView(FitTextView(this, 22f).apply {
         setText(title)
         typeface = Ui.medium

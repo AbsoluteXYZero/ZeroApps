@@ -37,6 +37,14 @@ import zeroapps.zerolabs.fyi.play.LibrarySyncService
 import zeroapps.zerolabs.fyi.play.LibrarySyncState
 import zeroapps.zerolabs.fyi.play.PlayAccount
 
+/* [ZeroLabs] 2026-12-20 3:15 PM - added: filters for the state of an app */
+/** States of an app that have their own filter. The filter shows only when there are such apps. */
+private enum class AppState(val title: Int, val help: Int) {
+    REMOVED(R.string.removed_chip, R.string.h_chip_removed),
+    ABANDONED(R.string.abandoned_chip, R.string.h_chip_abandoned),
+    DISABLED(R.string.disabled_chip, R.string.h_chip_disabled),
+}
+
 class MainActivity : Activity() {
     private companion object {
         const val REQUEST_ACCOUNT = 1
@@ -82,10 +90,12 @@ class MainActivity : Activity() {
     /** true: only apps that are owned on Play, false: only the others, null: all. */
     private var ownedFilter: Boolean? = null
     private var libraryRead = false
-    /* [ZeroLabs] 2026-12-20 3:02 PM - added: filter for apps that Play removed */
+    /* [ZeroLabs] 2026-12-20 3:15 PM - edited: filters for the state of an app */
     /** Installed apps that have no page on Play any more. */
     private var removed: Set<String> = emptySet()
-    private var removedFilter = false
+    /** Installed apps without a release on Play in the last two years. */
+    private var abandoned: Set<String> = emptySet()
+    private var stateFilter: AppState? = null
     /** Selection of several apps (long press on a row): the selected packages. */
     private val selected = LinkedHashSet<String>()
     private val selecting get() = selected.isNotEmpty()
@@ -110,6 +120,7 @@ class MainActivity : Activity() {
         Ui.forgetDialogs()
         restoreState(savedInstanceState)
         openUpdatesFrom(intent)
+        openRemovedFrom(intent)
         buildUi()
         Notifier.createChannels(this)
         Rescan.ensure(this)
@@ -164,6 +175,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: the notification of a removed app opens its filter */
+    private fun openRemovedFrom(intent: Intent?): Boolean {
+        if (intent?.getBooleanExtra(Notifier.EXTRA_REMOVED, false) != true) return false
+        intent.removeExtra(Notifier.EXTRA_REMOVED)
+        updatesMode = false
+        searchOpen = false
+        query = ""
+        selected.clear()
+        filter = null
+        ownedFilter = null
+        stateFilter = AppState.REMOVED
+        // The loaded list can be older than the notification. Until the next load, an empty filter stays on.
+        libraryRead = false
+        return true
+    }
+
     /** The notification of a starred app opens the updates list. */
     private fun openUpdatesFrom(intent: Intent?) {
         if (intent?.getBooleanExtra(Notifier.EXTRA_UPDATES, false) != true) return
@@ -180,6 +207,10 @@ class MainActivity : Activity() {
         val wasUpdates = updatesMode
         openUpdatesFrom(intent)
         if (updatesMode && !wasUpdates) buildUi()
+        if (openRemovedFrom(intent)) {
+            buildUi()
+            reload()
+        }
     }
 
     /* [ZeroLabs] 2026-12-19 11:03 PM - added: shared card for one app */
@@ -215,7 +246,7 @@ class MainActivity : Activity() {
         outState.putString("filter", filter?.name)
         outState.putBoolean("updatesMode", updatesMode)
         outState.putString("ownedFilter", ownedFilter?.toString())
-        outState.putBoolean("removedFilter", removedFilter)
+        outState.putString("stateFilter", stateFilter?.name)
         outState.putStringArrayList("selected", ArrayList(selected))
     }
 
@@ -226,7 +257,7 @@ class MainActivity : Activity() {
         filter = b.getString("filter")?.let { n -> Source.entries.firstOrNull { it.name == n } }
         updatesMode = b.getBoolean("updatesMode")
         ownedFilter = b.getString("ownedFilter")?.toBooleanStrictOrNull()
-        removedFilter = b.getBoolean("removedFilter")
+        stateFilter = b.getString("stateFilter")?.let { name -> AppState.entries.firstOrNull { it.name == name } }
         selected.addAll(b.getStringArrayList("selected").orEmpty())
     }
 
@@ -513,14 +544,25 @@ class MainActivity : Activity() {
     private fun loadUpdates() {
         io.execute {
             val found = UpdateStore.updates(this)
-            val withoutPage = UpdateStore.removed(this)
+            val pages = UpdateStore.pages(this)
             main.post {
                 if (isDestroyed) return@post
                 updates = found
-                removed = withoutPage
+                showPages(pages)
                 render()
             }
         }
+    }
+
+    private fun showPages(pages: PageCheck) {
+        removed = pages.removed
+        abandoned = UpdateRules.abandoned(pages, System.currentTimeMillis())
+    }
+
+    private fun isIn(app: AppInfo, state: AppState) = when (state) {
+        AppState.REMOVED -> app.pkg in removed
+        AppState.ABANDONED -> app.pkg in abandoned
+        AppState.DISABLED -> app.disabled
     }
 
     // ---------- data ----------
@@ -545,13 +587,13 @@ class MainActivity : Activity() {
             Notifier.show(this, EventLog.sync(this))
             val library = LibraryStore.ownedApps(this)
             val found = UpdateStore.updates(this)
-            val withoutPage = UpdateStore.removed(this)
+            val pages = UpdateStore.pages(this)
             main.post {
                 if (isDestroyed) return@post
                 installed = apps
                 owned = library
                 updates = found
-                removed = withoutPage
+                showPages(pages)
                 libraryRead = true
                 sources.clear()
                 Icons.forgetMissing()
@@ -684,9 +726,9 @@ class MainActivity : Activity() {
 
     private fun current(): List<AppInfo>? = installed?.let { visible(it) }
 
-    /** The same as [current], in alphabetical order. The order is kept, and the filters do not change it. */
+    /** The same as [current], in the chosen order. The order is kept, and the filters do not change it. */
     private fun currentSorted(): List<AppInfo>? =
-        installed?.let { visible(model.sorted(it)) }
+        installed?.let { visible(model.sorted(it, prefs.appOrder)) }
 
     private val model = ListModel()
 
@@ -711,7 +753,7 @@ class MainActivity : Activity() {
         if (!searching) {
             filter?.let { f -> shown = shown.filter { it.source == f } }
             ownedFilter?.let { wanted -> shown = shown.filter { (it.pkg in owned) == wanted } }
-            if (removedFilter) shown = shown.filter { it.pkg in removed }
+            stateFilter?.let { state -> shown = shown.filter { isIn(it, state) } }
         }
         if (query.isNotEmpty()) {
             val q = query.lowercase()
@@ -726,10 +768,11 @@ class MainActivity : Activity() {
         updateListPadding()
         val items = ArrayList<Any>()
         var section = ""
+        val order = prefs.appOrder
         for (a in shown) {
-            val s = AppSort.section(a.label)
+            val s = sectionOf(a, order)
             if (s != section) { section = s; items += s }
-            items += Row(a, sources.of(a), dateText(a.firstInstall), selected = a.pkg in selected,
+            items += Row(a, sources.of(a), detailOf(a, order), selected = a.pkg in selected,
                 note = NoteStore.newest(this, a.pkg))
         }
         // Expressive: the rows of one letter form a group. The first and the last row have large corners.
@@ -862,19 +905,20 @@ class MainActivity : Activity() {
         if (filter != null && counts.none { it.key == filter }) filter = null
         // The user signed out of the library. Before the list is read, the library is not known yet.
         if (installed != null && libraryRead && owned.isEmpty()) ownedFilter = null
-        /* [ZeroLabs] 2026-12-20 3:02 PM - edited: filter for apps that Play removed */
-        val removedCount = apps.count { it.pkg in removed }
-        if (installed != null && libraryRead && removedCount == 0) removedFilter = false
+        /* [ZeroLabs] 2026-12-20 3:15 PM - edited: order of the list, and filters for the state of an app */
+        val stateCounts = AppState.entries.associateWith { state -> apps.count { isIn(it, state) } }
+        if (libraryRead && stateCounts[stateFilter] == 0) stateFilter = null
         fun chip(label: String, sel: Boolean, dot: Int?, help: Int = if (dot == null) R.string.h_chip_play else R.string.h_chip,
                  onClick: () -> Unit) {
             val option = optionLabel(label, sel, dot, onClick)
             Help.attach(option, label.substringBefore(" · "), getString(help))
             chipsBox.addView(option, optionParams())
         }
-        chip(getString(R.string.all) + " · " + apps.size, filter == null && ownedFilter == null && !removedFilter, null) {
+        chip(getString(prefs.appOrder.title) + " ▾", false, null, R.string.h_sort) { pickOrder() }
+        chip(getString(R.string.all) + " · " + apps.size, filter == null && ownedFilter == null && stateFilter == null, null) {
             filter = null
             ownedFilter = null
-            removedFilter = false
+            stateFilter = null
             render()
         }
         if (owned.isNotEmpty()) {
@@ -888,9 +932,10 @@ class MainActivity : Activity() {
                 render()
             }
         }
-        if (removedCount > 0) {
-            chip(getString(R.string.removed_chip) + " · " + removedCount, removedFilter, null, R.string.h_chip_removed) {
-                removedFilter = !removedFilter
+        for ((state, count) in stateCounts) {
+            if (count == 0) continue
+            chip(getString(state.title) + " · " + count, stateFilter == state, null, state.help) {
+                stateFilter = if (stateFilter == state) null else state
                 render()
             }
         }
@@ -899,6 +944,38 @@ class MainActivity : Activity() {
                 filter = if (filter == src) null else src; render()
             }
         }
+    }
+
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: order of the app list */
+    private fun pickOrder() {
+        val orders = AppOrder.entries
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.lib_sort)
+            .setSingleChoiceItems(orders.map { getString(it.title) }.toTypedArray(), prefs.appOrder.ordinal) { dialog, index ->
+                dialog.dismiss()
+                prefs.appOrder = orders[index]
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        Ui.glassDialog(dialog)
+    }
+
+    private val monthFmt by lazy { SimpleDateFormat("LLLL yyyy", Locale.getDefault()) }
+
+    /** Header above a group of rows. Empty: the order has no groups. */
+    private fun sectionOf(app: AppInfo, order: AppOrder): String = when (order) {
+        AppOrder.NAME -> AppSort.section(app.label)
+        AppOrder.INSTALLED -> monthFmt.format(Date(app.firstInstall))
+        AppOrder.UPDATED -> monthFmt.format(Date(app.lastUpdate))
+        AppOrder.SIZE -> ""
+    }
+
+    /** Text at the top right of a row: the value that the list is sorted by. */
+    private fun detailOf(app: AppInfo, order: AppOrder): String = when (order) {
+        AppOrder.NAME, AppOrder.INSTALLED -> dateText(app.firstInstall)
+        AppOrder.UPDATED -> dateText(app.lastUpdate)
+        AppOrder.SIZE -> android.text.format.Formatter.formatShortFileSize(this, app.size)
     }
 
     // ---------- list ----------

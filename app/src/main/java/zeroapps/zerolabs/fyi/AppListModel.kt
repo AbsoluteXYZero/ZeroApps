@@ -6,17 +6,19 @@ package zeroapps.zerolabs.fyi
  */
 internal class ListModel {
     private var base: List<AppInfo>? = null
+    private var order = AppOrder.NAME
     private var sorted: List<AppInfo> = emptyList()
     private val haystack = HashMap<String, String>()
 
     /**
-     * [apps] in alphabetical order. The result is kept for the same list object. A list that is filtered
+     * [apps] in the given order. The result is kept for the same list object and order. A list that is filtered
      * later stays sorted, so the filters do not need to sort again.
      */
-    fun sorted(apps: List<AppInfo>): List<AppInfo> {
-        if (apps !== base) {
-            sorted = AppSort.sorted(apps)
+    fun sorted(apps: List<AppInfo>, order: AppOrder = AppOrder.NAME): List<AppInfo> {
+        if (apps !== base || order != this.order) {
+            sorted = AppSort.sorted(apps, order)
             base = apps
+            this.order = order
             haystack.clear()
         }
         return sorted

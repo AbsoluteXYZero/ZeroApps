@@ -16,6 +16,10 @@ data class AppInfo(
     val firstInstall: Long = 0,
     val lastUpdate: Long = 0,
     val system: Boolean = false,
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: size and disabled state */
+    /** Bytes of all APK files of the app, without its data. */
+    val size: Long = 0,
+    val disabled: Boolean = false,
 ) {
     val source: Source get() = Source.of(installer, initiator, system)
 }

@@ -67,6 +67,11 @@ class Prefs(ctx: Context) {
             .putString("library_installed", v.installed?.toString())
             .apply()
 
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: order of the app list */
+    var appOrder: AppOrder
+        get() = AppOrder.entries.firstOrNull { it.name == sp.getString("app_order", "") } ?: AppOrder.NAME
+        set(v) = sp.edit().putString("app_order", v.name).apply()
+
     private fun choice(key: String): Boolean? = sp.getString(key, null)?.toBooleanStrictOrNull()
 
     private fun bool(key: String, def: Boolean) = object : ReadWriteProperty<Any?, Boolean> {

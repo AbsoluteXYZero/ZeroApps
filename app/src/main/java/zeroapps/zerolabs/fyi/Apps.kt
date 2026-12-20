@@ -33,7 +33,8 @@ object Apps {
         val todo = ArrayList<Int>()
         for ((i, p) in list.withIndex()) {
             val same = reusable(known, p.packageName, p.lastUpdateTime, versionCodeOf(p))
-            if (same != null) out[i] = same else todo += i
+            /* [ZeroLabs] 2026-12-20 3:15 PM - edited: a disabled app has no new version, so its state is always read again */
+            if (same != null) out[i] = same.copy(disabled = isDisabled(p)) else todo += i
         }
         // The name and the source need one request to Android for each app. For many apps, several threads do this.
         if (todo.size <= INLINE) for (i in todo) out[i] = info(pm, list[i])
@@ -49,6 +50,13 @@ object Apps {
         }
         android.util.Log.d("ZeroApps", "load: ${list.size} apps, ${todo.size} read, ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         return out.filterNotNull()
+    }
+
+    private fun isDisabled(p: PackageInfo) = p.applicationInfo?.enabled == false
+
+    private fun sizeOf(app: ApplicationInfo): Long {
+        val files = listOfNotNull(app.sourceDir) + app.splitSourceDirs.orEmpty()
+        return files.sumOf { java.io.File(it).length() }
     }
 
     private fun versionCodeOf(p: PackageInfo): Long =
@@ -70,14 +78,15 @@ object Apps {
         (0 until a.length()).map { i ->
             val o = a.getJSONArray(i)
             AppInfo(o.getString(0), o.getString(1), o.getString(2), o.getLong(3), o.getString(4), o.getString(5),
-                o.getLong(6), o.getLong(7), o.getBoolean(8))
+                o.getLong(6), o.getLong(7), o.getBoolean(8), o.getLong(9), o.getBoolean(10))
         }
     }.getOrNull()
 
     fun saveCache(ctx: Context, apps: List<AppInfo>) {
         val a = org.json.JSONArray()
         for (x in apps) a.put(org.json.JSONArray().put(x.label).put(x.pkg).put(x.versionName).put(x.versionCode)
-            .put(x.installer).put(x.initiator).put(x.firstInstall).put(x.lastUpdate).put(x.system))
+            .put(x.installer).put(x.initiator).put(x.firstInstall).put(x.lastUpdate).put(x.system)
+            .put(x.size).put(x.disabled))
         runCatching { cacheFile(ctx).writeText(a.toString()); stampFile(ctx).writeText(stamp()) }
     }
 
@@ -133,6 +142,8 @@ object Apps {
             firstInstall = p.firstInstallTime,
             lastUpdate = p.lastUpdateTime,
             system = system,
+            size = sizeOf(ai),
+            disabled = isDisabled(p),
         )
     }
 

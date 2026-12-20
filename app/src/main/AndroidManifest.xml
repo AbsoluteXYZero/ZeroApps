@@ -15,10 +15,14 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- [ZeroLabs] 2026-12-19 10:11 PM - added: Play library sync -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.GET_ACCOUNTS" />
+    <!-- [ZeroLabs] 2026-12-20 3:44 PM - removed: GET_ACCOUNTS -->
+    <!-- The app never asked for it at run time. Android's account picker gives access to the one chosen account. -->
 
+    <!-- [ZeroLabs] 2026-12-20 3:44 PM - edited: no unencrypted connections -->
+    <!-- Below target 28, Android allows plain HTTP by default. All requests of the app use HTTPS. -->
     <application
         android:allowBackup="true"
+        android:usesCleartextTraffic="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

@@ -114,21 +114,30 @@ class UpdateService : Service() {
         val now = System.currentTimeMillis()
         UpdateStore.saveCheck(this, updates, now)
         announce(updates, now)
-        if (now - UpdateStore.removedCheck(this) > DAY) checkRemoved(api, installed, answers.keys, now)
+        if (now - UpdateStore.pages(this).time > DAY) checkPages(api, installed, answers.keys, now)
     }
 
-    /* [ZeroLabs] 2026-12-20 3:02 PM - added: find installed apps that Play removed */
+    /* [ZeroLabs] 2026-12-20 3:15 PM - edited: also find abandoned apps, and announce the apps that Play removed */
     /**
-     * Look once a day for apps that have no page on Play any more: apps that Play installed, and apps from other sources
+     * Look once a day at the Play pages of the installed apps: those that Play installed, and those from other sources
      * that the account owns on Play. [answered] are the packages that the update check already found.
      */
-    private fun checkRemoved(api: PlayApi, installed: List<AppInfo>, answered: Set<String>, now: Long) {
+    private fun checkPages(api: PlayApi, installed: List<AppInfo>, answered: Set<String>, now: Long) {
         val owned = LibraryStore.ownedApps(this)
-        val expected = installed.filter { it.source == Source.PLAY || it.pkg in owned }.map { it.pkg } - answered
-        // One request for many apps leaves few apps that need a request of their own.
-        val missing = expected - api.updateInfo(expected, updateCheck = false).keys
+        val packages = installed.filter { it.source == Source.PLAY || it.pkg in owned }.map { it.pkg }
+        val pages = api.updateInfo(packages, updateCheck = false)
+        val missing = packages - answered - pages.keys
         val removed = missing.filterTo(HashSet()) { hasNoPage(api, it) }
-        UpdateStore.saveRemoved(this, removed, now)
+        val released = HashMap<String, Long>()
+        for ((pkg, info) in pages) {
+            UpdateRules.releaseDate(info.released)?.let { released[pkg] = it }
+        }
+        val old = UpdateStore.pages(this)
+        val news = UpdateRules.newlyRemoved(removed, old)
+        UpdateStore.savePages(this, PageCheck(now, removed, old.announced + removed, released))
+        // A hidden system app would not be in the list that the notification opens.
+        val showSystem = Prefs(this).showSystem
+        Notifier.showRemovedFromPlay(this, installed.filter { it.pkg in news && (showSystem || !it.system) })
     }
 
     /** Play can leave an app out of a long answer, so only a "not found" for the app itself counts. */

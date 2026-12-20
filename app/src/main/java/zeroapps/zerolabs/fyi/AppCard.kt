@@ -91,20 +91,27 @@ object AppCard {
     private fun playDetails(a: Activity, subject: CardSubject, owned: LibraryItem?, installed: PackageInfo?): List<Pair<Int, String>> {
         if (!subject.isApp) return emptyList()
         /* [ZeroLabs] 2026-12-20 3:02 PM - edited: say when Play removed the app */
-        val gone = owned?.gone == true || (installed != null && subject.id in UpdateStore.removed(a))
-        val store = R.string.lib_store to if (gone) a.getString(R.string.lib_gone) else ""
+        val gone = owned?.gone == true || (installed != null && subject.id in UpdateStore.pages(a).removed)
+        val store = listOf(R.string.lib_store to if (gone) a.getString(R.string.lib_gone) else "", lastRelease(a, subject, installed))
         if (owned == null) {
             // Without a synced library the answer is unknown. For system apps it says nothing useful.
             val system = installed != null && isSystem(installed)
-            if (system || LibraryStore.ownedApps(a).isEmpty()) return listOf(store)
-            return listOf(R.string.card_owned to a.getString(R.string.card_not_owned), store)
+            if (system || LibraryStore.ownedApps(a).isEmpty()) return store
+            return listOf(R.string.card_owned to a.getString(R.string.card_not_owned)) + store
         }
         val date = DateFormat.getDateInstance(DateFormat.LONG).format(Date(owned.acquired))
         return listOf(
             R.string.card_owned to if (owned.acquired > 0) a.getString(R.string.card_since, date) else a.getString(R.string.card_yes),
             R.string.lib_price to if (owned.paid) owned.priceText else "",
-            store,
-        )
+        ) + store
+    }
+
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: date of the last release of an abandoned app */
+    private fun lastRelease(a: Activity, subject: CardSubject, installed: PackageInfo?): Pair<Int, String> {
+        val pages = UpdateStore.pages(a)
+        val abandoned = installed != null && subject.id in UpdateRules.abandoned(pages, System.currentTimeMillis())
+        val date = if (abandoned) pages.released[subject.id] else null
+        return R.string.card_released to if (date != null) DateFormat.getDateInstance(DateFormat.LONG).format(Date(date)) else ""
     }
 
     private fun px(a: Activity, v: Float) = Ui.dp(a, v).toInt()

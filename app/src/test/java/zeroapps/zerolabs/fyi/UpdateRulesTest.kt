@@ -53,6 +53,30 @@ class UpdateRulesTest {
         assertEquals(1, UpdateRules.toAnnounce(listOf(update("a", code = 3)), lists, 0).size)
     }
 
+    @Test fun findsAbandonedApps() {
+        val year = 365 * 24 * 60 * 60 * 1000L
+        val check = PageCheck(released = mapOf("old" to year, "new" to 2 * year))
+        assertEquals(setOf("old"), UpdateRules.abandoned(check, 3 * year))
+    }
+
+    @Test fun readsTheReleaseDate() {
+        val date = java.util.Date(UpdateRules.releaseDate("Dec 3, 2021", java.util.Locale.US)!!)
+        assertEquals("2021-12-03", java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(date))
+        assertEquals(null, UpdateRules.releaseDate("", java.util.Locale.US))
+    }
+
+    @Test fun announcesARemovedAppOnce() {
+        // The first check is the starting point.
+        assertTrue(UpdateRules.newlyRemoved(setOf("a"), PageCheck()).isEmpty())
+        val check = PageCheck(time = 1, announced = setOf("a"))
+        assertEquals(setOf("b"), UpdateRules.newlyRemoved(setOf("a", "b"), check))
+    }
+
+    @Test fun pagesRoundTrip() {
+        val pages = PageCheck(5, setOf("r"), setOf("r", "s"), mapOf("p" to 4_000_000_000L))
+        assertEquals(pages, UpdateStore.parsePages(JSONObject(UpdateStore.pagesJson(pages).toString())))
+    }
+
     @Test fun findsNewPermissions() {
         val new = update("a").copy(permissions = listOf("p.CAMERA", "p.INTERNET"))
         assertEquals(listOf("p.CAMERA"), UpdateRules.newPermissions(new, listOf("p.INTERNET")))

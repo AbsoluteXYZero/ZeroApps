@@ -3,6 +3,9 @@ package zeroapps.zerolabs.fyi
 import android.content.Context
 import android.content.pm.PackageManager
 import java.io.File
+import java.text.DateFormat
+import java.text.ParseException
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,6 +42,19 @@ internal data class UpdateLists(
     val deferred: Map<String, Deferral> = emptyMap(),
     /** Package and the version code that a notification already announced. */
     val announced: Map<String, Long> = emptyMap(),
+)
+
+/* [ZeroLabs] 2026-12-20 3:15 PM - added: result of the daily page check */
+/** What the daily look at the Play pages of the installed apps found. */
+internal data class PageCheck(
+    /** Time of the look; 0 means never. */
+    val time: Long = 0,
+    /** Installed apps that had no page on Play. */
+    val removed: Set<String> = emptySet(),
+    /** Removed apps that need no notification any more. */
+    val announced: Set<String> = emptySet(),
+    /** Package and the date of its last release on Play. */
+    val released: Map<String, Long> = emptyMap(),
 )
 
 internal enum class UpdateStatus { SHOWN, IGNORED, SKIPPED, DEFERRED }
@@ -80,6 +96,24 @@ internal object UpdateRules {
         )
     }
 
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: abandoned apps and apps that Play removed */
+    private const val ABANDONED_AFTER = 2 * 365 * 24 * 60 * 60 * 1000L
+
+    /** Apps whose last release on Play is at least two years old. */
+    fun abandoned(check: PageCheck, now: Long): Set<String> =
+        check.released.filterValues { now - it >= ABANDONED_AFTER }.keys
+
+    /** Play sends the date as text, for example "Dec 3, 2021". null when the text is something else. */
+    fun releaseDate(text: String, locale: Locale = Locale.getDefault()): Long? = try {
+        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).parse(text)?.time
+    } catch (e: ParseException) {
+        null
+    }
+
+    /** Apps that Play removed since [old]. The first check is only the starting point, so it reports nothing. */
+    fun newlyRemoved(removed: Set<String>, old: PageCheck): Set<String> =
+        if (old.time == 0L) emptySet() else removed - old.announced
+
     /** Permissions of the new version that the installed one does not ask for. */
     fun newPermissions(update: AppUpdate, installed: Collection<String>): List<String> =
         update.permissions.filter { it !in installed }
@@ -92,9 +126,7 @@ internal object UpdateStore {
         val updates: List<AppUpdate> = emptyList(),
         val lists: UpdateLists = UpdateLists(),
         val lastCheck: Long = 0,
-        /** Installed apps that had no page on Play at [removedCheck]. */
-        val removed: Set<String> = emptySet(),
-        val removedCheck: Long = 0,
+        val pages: PageCheck = PageCheck(),
     )
 
     private var content: Content? = null
@@ -119,8 +151,7 @@ internal object UpdateStore {
 
     fun lists(ctx: Context): UpdateLists = read(ctx).lists
     fun lastCheck(ctx: Context): Long = read(ctx).lastCheck
-    fun removed(ctx: Context): Set<String> = read(ctx).removed
-    fun removedCheck(ctx: Context): Long = read(ctx).removedCheck
+    fun pages(ctx: Context): PageCheck = read(ctx).pages
 
     /** Updates that still apply: without apps that were updated or removed since the last check. */
     fun updates(ctx: Context): List<AppUpdate> = read(ctx).updates.mapNotNull { update ->
@@ -143,9 +174,7 @@ internal object UpdateStore {
 
     /* [ZeroLabs] 2026-12-20 3:02 PM - added: store the apps that Play removed */
     @Synchronized
-    fun saveRemoved(ctx: Context, removed: Set<String>, time: Long) {
-        write(ctx, read(ctx).copy(removed = removed, removedCheck = time))
-    }
+    fun savePages(ctx: Context, pages: PageCheck) = write(ctx, read(ctx).copy(pages = pages))
 
     /** Change the user's lists and refresh the open screens. */
     fun change(ctx: Context, edit: (UpdateLists) -> UpdateLists) {
@@ -172,8 +201,21 @@ internal object UpdateStore {
                 .put("permissions", JSONArray(update.permissions)).put("beta", update.beta).put("title", update.title))
         }
         return JSONObject().put("updates", updates).put("lists", listsJson(content.lists)).put("lastCheck", content.lastCheck)
-            .put("removed", JSONArray(content.removed.toList())).put("removedCheck", content.removedCheck)
+            .put("pages", pagesJson(content.pages))
     }
+
+    fun pagesJson(pages: PageCheck): JSONObject = JSONObject()
+        .put("time", pages.time)
+        .put("removed", JSONArray(pages.removed.toList()))
+        .put("announced", JSONArray(pages.announced.toList()))
+        .put("released", JSONObject(pages.released))
+
+    fun parsePages(json: JSONObject) = PageCheck(
+        time = json.getLong("time"),
+        removed = texts(json.getJSONArray("removed")).toSet(),
+        announced = texts(json.getJSONArray("announced")).toSet(),
+        released = codes(json.getJSONObject("released")),
+    )
 
     private fun parse(text: String): Content {
         val json = JSONObject(text)
@@ -193,8 +235,7 @@ internal object UpdateStore {
             updates = updates,
             lists = parseLists(json.getJSONObject("lists")),
             lastCheck = json.getLong("lastCheck"),
-            removed = json.optJSONArray("removed")?.let { texts(it).toSet() }.orEmpty(),
-            removedCheck = json.optLong("removedCheck"),
+            pages = json.optJSONObject("pages")?.let { parsePages(it) } ?: PageCheck(),
         )
     }
 

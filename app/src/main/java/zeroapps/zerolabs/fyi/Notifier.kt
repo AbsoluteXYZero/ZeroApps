@@ -19,6 +19,10 @@ object Notifier {
     /** The main screen opens with the updates list. */
     const val EXTRA_UPDATES = "updates"
     private const val UPDATES = "updates"
+    /** The main screen opens with the apps that Play removed. */
+    const val EXTRA_REMOVED = "removed"
+    private const val REMOVED = "removed_from_play"
+    private const val ID_REMOVED = 8
     private const val ID_SUMMARY = 2
     private const val ID_NO_CHANGE = 3
     private const val ID_ERROR = 4
@@ -35,7 +39,8 @@ object Notifier {
         val scan = NotificationChannel(SCAN, ctx.getString(R.string.nt_scan), NotificationManager.IMPORTANCE_LOW)
         val errors = NotificationChannel(ERRORS, ctx.getString(R.string.nt_errors), NotificationManager.IMPORTANCE_HIGH)
         val updates = NotificationChannel(UPDATES, ctx.getString(R.string.nt_priority), NotificationManager.IMPORTANCE_HIGH)
-        manager(ctx).createNotificationChannels(listOf(changes, updates, scan, errors))
+        val removed = NotificationChannel(REMOVED, ctx.getString(R.string.nt_play_removed), NotificationManager.IMPORTANCE_HIGH)
+        manager(ctx).createNotificationChannels(listOf(changes, updates, removed, scan, errors))
     }
 
     private fun builder(ctx: Context, channel: String, text: String): Notification.Builder {
@@ -97,6 +102,19 @@ object Notifier {
         val notification = builder(ctx, UPDATES, text).setContentIntent(PendingIntent.getActivity(ctx, 2, open, flags)).build()
         // Another id than the one of the event log, which reports the finished update of the same app.
         manager(ctx).notify(("update " + update.pkg).hashCode(), notification)
+    }
+
+    /* [ZeroLabs] 2026-12-20 3:15 PM - added: notification for apps that Play removed */
+    fun showRemovedFromPlay(ctx: Context, apps: List<AppInfo>) {
+        val open = Intent(ctx, MainActivity::class.java).putExtra(EXTRA_REMOVED, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val action = PendingIntent.getActivity(ctx, 3, open, flags)
+        fun send(id: Int, text: String) = manager(ctx).notify(id, builder(ctx, REMOVED, text).setContentIntent(action).build())
+        if (apps.size > SEPARATE) {
+            send(ID_REMOVED, ctx.getString(R.string.nt_play_removed_many, apps.size))
+            return
+        }
+        for (app in apps) send(("removed " + app.pkg).hashCode(), ctx.getString(R.string.nt_play_removed_one, app.label))
     }
 
     fun checkingUpdates(ctx: Context): Notification = builder(ctx, SCAN, ctx.getString(R.string.up_checking))

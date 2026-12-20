@@ -99,7 +99,7 @@
 
     <string name="delete">Delete</string>
 
-    <string name="about_text"><![CDATA[Version %1$s<br><br>App tracking and management: what is installed, where it came from, and what changed.<br><br>Based on <a href="https://github.com/Xtratter/appshelf">AppShelf</a><br>GPL-3.0-or-later]]></string>
+    <string name="about_text"><![CDATA[A ZeroLabs app<br>Version %1$s<br><br>App tracking and management: what is installed, where it came from, and what changed.<br><br>Based on <a href="https://github.com/Xtratter/appshelf">AppShelf</a>, with the event log from <a href="https://github.com/seoulcodingcafe/Installalogs">Installalogs</a>. The Play library and the update check were inspired by <a href="https://github.com/anod/AppWatcher">AppWatcher</a>.<br><br>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>. This program comes with ABSOLUTELY NO WARRANTY.<br><br><a href="https://github.com/AbsoluteXYZero/ZeroApps">Source code</a>]]></string>
 
     <!-- [ZeroLabs] 2026-12-19 9:55 PM - added: event log -->
     <string name="log_title">Event log</string>
@@ -192,6 +192,10 @@
     <string name="sort_last_purchased">Last purchased</string>
     <string name="sort_title">Name A to Z</string>
     <string name="sort_title_reversed">Name Z to A</string>
+    <string name="sort_installed">Newest installed</string>
+    <string name="sort_updated">Last updated</string>
+    <string name="sort_size">Largest APK</string>
+    <string name="h_sort">Choose the order of the app list. The size is the size of the APK files, without the data of the app.</string>
     <string name="sort_creator">Creator</string>
     <string name="sort_price">Price</string>
     <string name="sort_most_purchases">Most purchases</string>
@@ -218,6 +222,14 @@
     <string name="card_not_owned">Not in my library</string>
     <string name="owned_chip">In my Play library</string>
     <string name="not_owned_chip">Not in my Play library</string>
+    <string name="abandoned_chip">Abandoned</string>
+    <string name="h_chip_abandoned">Installed apps that had no release on Google Play for two years or more. Zero Apps looks once a day.</string>
+    <string name="disabled_chip">Disabled</string>
+    <string name="h_chip_disabled">Installed apps that are turned off on this phone. To include system apps, turn on Show system apps in the menu.</string>
+    <string name="card_released">Last release</string>
+    <string name="nt_play_removed">Apps removed from Play</string>
+    <string name="nt_play_removed_one">Removed from Play: %s</string>
+    <string name="nt_play_removed_many">%d installed apps were removed from Play</string>
     <string name="removed_chip">Removed from Play</string>
     <string name="h_chip_removed">Installed apps that have no page on Google Play any more. They get no updates from Play. Play gives the same answer for an app that it does not offer for this phone or in your country. Zero Apps looks once a day.</string>
     <string name="h_chip_play">Show all apps, or only the apps that your Google account owns or does not own on Play. You can combine it with a source.</string>

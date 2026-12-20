@@ -14,6 +14,7 @@ class ListModelTest {
         val first = m.sorted(apps)
         assertEquals(listOf("alpha", "Beta", "Zeta"), first.map { it.label })
         assertSame(first, m.sorted(apps))
+        assertEquals(listOf("Zeta", "alpha", "Beta"), m.sorted(listOf(apps[0].copy(size = 3), apps[1], apps[2]), AppOrder.SIZE).map { it.label })
         assertEquals(listOf("alpha", "Zeta"), m.sorted(apps.filter { it.label != "Beta" }).map { it.label })
     }
 

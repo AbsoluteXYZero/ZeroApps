@@ -24,6 +24,20 @@ class AppSortTest {
         assertEquals(Source.PLAY, AppInfo("x", "x", installer = "com.android.vending", system = true).source)
     }
 
+    @Test fun sortsByDateAndSize() {
+        val apps = listOf(
+            AppInfo("c", "c", firstInstall = 1, lastUpdate = 9, size = 5),
+            AppInfo("b", "b", firstInstall = 3, lastUpdate = 3, size = 5),
+            AppInfo("a", "a", firstInstall = 2, lastUpdate = 4, size = 7),
+        )
+        fun names(order: AppOrder) = AppSort.sorted(apps, order).joinToString("") { it.label }
+        assertEquals("abc", names(AppOrder.NAME))
+        assertEquals("bac", names(AppOrder.INSTALLED))
+        assertEquals("cab", names(AppOrder.UPDATED))
+        // The same size: in the order of the names.
+        assertEquals("abc", names(AppOrder.SIZE))
+    }
+
     @Test fun sortsByNameLikeADictionary() {
         val names = AppSort.sorted(apps, Locale("ru")).map { it.label }
         assertEquals(listOf("aurora", "Camera", "DroidTop", "Ёлка", "Яндекс Музыка"), names)

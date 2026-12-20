@@ -58,7 +58,9 @@ object RemoteIcons {
             folder.mkdirs()
             val temporary = File.createTempFile("icon", null, folder)
             try {
-                download(sized(url), temporary)
+                /* [ZeroLabs] 2026-12-20 3:45 PM - edited: always HTTPS */
+                // The app blocks plain HTTP. An old picture address with http:// would otherwise fail.
+                download(sized(url.replaceFirst("http://", "https://")), temporary)
                 temporary.renameTo(file)
             } finally {
                 temporary.delete()
