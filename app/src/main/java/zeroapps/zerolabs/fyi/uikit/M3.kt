@@ -210,13 +210,6 @@ object M3 {
             fontFeatureSettings = "tnum"   // equal-width digits — numbers do not jump
         }
 
-    /** Cut [s] with an ellipsis to fit [width]. */
-    fun ellipsize(p: Paint, s: String, width: Float): String {
-        if (p.measureText(s) <= width) return s
-        val n = p.breakText(s, true, (width - p.measureText("…")).coerceAtLeast(0f), null)
-        return s.take(n) + "…"
-    }
-
     /** Press ripple with rounded corners. */
     fun ripple(ctx: Context, radiusDp: Float, insetH: Float = 0f, insetV: Float = 0f): Drawable {
         val mask = GradientDrawable().apply { cornerRadius = dp(ctx, radiusDp); setColor(-1) }

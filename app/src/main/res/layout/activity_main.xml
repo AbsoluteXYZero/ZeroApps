@@ -50,7 +50,6 @@
                 android:layout_weight="1"
                 android:paddingLeft="4dp"
                 android:maxLines="1"
-                android:ellipsize="end"
                 android:text="@string/search_apps"
                 android:textSize="17sp" />
 

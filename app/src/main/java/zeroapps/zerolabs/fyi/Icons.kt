@@ -32,7 +32,7 @@ object Icons {
                     d.draw(Canvas(it))
                 }
             } catch (e: PackageManager.NameNotFoundException) {
-                null    // не установлено (режим восстановления) — нарисуем букву
+                null    // не установлено (удалено)
             }
             main.post {
                 pending.remove(pkg)

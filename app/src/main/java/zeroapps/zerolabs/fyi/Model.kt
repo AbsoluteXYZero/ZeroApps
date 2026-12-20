@@ -33,8 +33,6 @@ enum class Source(val title: Int, val color: Int, val stores: List<String> = emp
     GALAXY(R.string.src_galaxy, 0xFF1428A0.toInt(), listOf("com.sec.android.app.samsungapps")),
     APPGALLERY(R.string.src_appgallery, 0xFFCF0A2C.toInt(), listOf("com.huawei.appmarket")),
     AMAZON(R.string.src_amazon, 0xFFFF9900.toInt(), listOf("com.amazon.venezia")),
-    /** Поставлено самим Zero Apps (из резервной копии, по ссылке, из релиза GitHub) — он же может и обновлять. */
-    ZERO_APPS(R.string.src_zero_apps, 0xFF5C6BC0.toInt(), listOf("zeroapps.zerolabs.fyi")),
     APK(R.string.src_apk, 0xFFF9A825.toInt()),
     PREINSTALLED(R.string.src_preinstalled, 0xFF78909C.toInt()),
     OTHER(R.string.src_other, 0xFF8D6E63.toInt()),
@@ -60,6 +58,3 @@ enum class Source(val title: Int, val color: Int, val stores: List<String> = emp
         }
     }
 }
-
-/** Обновление с GitHub для «Обновить все»: что, откуда скачать, с какой версии на какую. */
-data class UpdateItem(val pkg: String, val label: String, val url: String, val from: String, val to: String)

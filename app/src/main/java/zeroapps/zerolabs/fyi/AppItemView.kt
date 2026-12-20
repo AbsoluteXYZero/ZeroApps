@@ -13,18 +13,10 @@ class Row(
     val app: AppInfo,
     val source: String,
     val date: String,
-    /** Режим восстановления: null — обычный список, true/false — установлено ли сейчас. */
-    val installed: Boolean? = null,
-    /** Не входит в сохраняемый список (пользователь исключил). */
-    val excluded: Boolean = false,
-    /** Режим восстановления: откуда поставить по ссылке («GitHub»); null — ссылок нет, из магазина. */
-    val link: String? = null,
     /** Своя заметка к приложению — её начало видно в строке. */
     val note: String = "",
     /** Отмечена в режиме выбора нескольких приложений. */
     val selected: Boolean = false,
-    /** Есть обновление на GitHub: новая версия («1.11»). */
-    val update: String? = null,
 ) {
     /** Expressive: первая и последняя строка своей буквы — у группы крупные внешние углы, внутри мелкие. */
     var groupTop = true
@@ -61,7 +53,7 @@ class AppItemView(ctx: Context) : View(ctx) {
             // строка рисуется на холсте — без этого TalkBack ничего не прочитает
             contentDescription = v?.let { r ->
                 listOfNotNull(r.app.label, r.app.versionName.takeIf { it.isNotBlank() }, r.source,
-                    r.update?.let { "→ $it" }, r.note.takeIf { it.isNotBlank() }).joinToString(", ")
+                    r.note.takeIf { it.isNotBlank() }).joinToString(", ")
             }
             invalidate()
         }
@@ -94,15 +86,15 @@ class AppItemView(ctx: Context) : View(ctx) {
             }
         }
 
-        // значок или буква на цветном кружке (для приложений, которых на телефоне нет)
+        // значок или буква на цветном кружке (пока значок не прочитан)
         val left = card.left + dp(14f)
         val top = card.centerY() - iconSize / 2f
-        val icon = if (rw.installed == false) null else Icons.get(context, a.pkg, iconSize) { invalidate() }
+        val icon = Icons.get(context, a.pkg, iconSize) { invalidate() }
         if (icon != null) {
             dst.set(left.toInt(), top.toInt(), left.toInt() + iconSize, top.toInt() + iconSize)
             c.drawBitmap(icon, null, dst, bmpP)
         } else {
-            fill.color = Ui.withAlpha(a.source.color, if (rw.installed == false) 0.35f else 0.55f)
+            fill.color = Ui.withAlpha(a.source.color, 0.55f)
             c.drawCircle(left + iconSize / 2f, card.centerY(), iconSize / 2f, fill)
             letterP.color = Ui.TEXT
             c.drawText(a.label.trim().take(1).uppercase(), left + iconSize / 2f,
@@ -124,47 +116,43 @@ class AppItemView(ctx: Context) : View(ctx) {
         val x = left + iconSize + dp(14f)
         val right = card.right - dp(16f)
 
-        // справа сверху: дата установки или (при восстановлении) статус
-        val status: String
-        when (rw.installed) {
-            // есть обновление на GitHub — «с какой версии → на какую»
-            null -> if (rw.update != null) { status = Ui.versionShort(a.versionName) + " → " + rw.update; dateP.color = Ui.primary }
-                else { status = rw.date; dateP.color = Ui.TEXT3 }
-            true -> { status = context.getString(R.string.st_installed); dateP.color = Ui.OK }
-            false -> { status = rw.link?.let { "$it ›" } ?: context.getString(R.string.st_missing); dateP.color = Ui.primary }
-        }
+        // справа сверху: дата установки
+        val status = rw.date
+        dateP.color = Ui.TEXT3
         val y1 = card.top + dp(26f) * grow
         c.drawText(status, right, y1, dateP)
         val statusW = if (status.isEmpty()) 0f else dateP.measureText(status) + dp(10f)
 
-        titleP.color = if (rw.installed == false) Ui.TEXT2 else Ui.TEXT
-        c.drawText(Ui.ellipsize(titleP, a.label, right - x - statusW), x, y1, titleP)
-        // под датой справа — версия приложения (если она не показана выше в «→»), слева — пакет
-        val ver = if (rw.update == null || rw.installed != null) Ui.versionShort(a.versionName) else ""
-        val verW = if (ver.isEmpty()) 0f else dateP.measureText(ver) + dp(10f)
-        if (ver.isNotEmpty()) { dateP.color = Ui.TEXT3; c.drawText(ver, right, y1 + dp(19f) * grow, dateP) }
-        c.drawText(Ui.ellipsize(pkgP, a.pkg, right - x - verW), x, y1 + dp(19f) * grow, pkgP)
+        titleP.color = Ui.TEXT
+        /* [ZeroLabs] 2026-12-19 9:55 PM - edited: row texts shrink to fit */
+        FitText.draw(c, a.label, x, y1, titleP, right - x - statusW)
+        // под датой справа — версия приложения, слева — пакет
+        val y2 = y1 + dp(19f) * grow
+        val ver = a.versionName.trim()
+        val verW = dateP.measureText(ver).coerceAtMost((right - x) * 0.45f)
+        FitText.draw(c, ver, right, y2, dateP, verW)
+        FitText.draw(c, a.pkg, x, y2, pkgP, right - x - verW - dp(10f))
 
         // плашка источника: цветная точка и название
         val pillTop = y1 + dp(28f) * grow
         val ph = dp(20f) * grow
-        val text = Ui.ellipsize(pillP, rw.source, right - x - dp(28f))
-        val pw = pillP.measureText(text) + dp(26f)
+        val textW = pillP.measureText(rw.source).coerceAtMost(right - x - dp(28f))
+        val pw = textW + dp(26f)
         r.set(x, pillTop, x + pw, pillTop + ph)
         fill.color = Ui.withAlpha(a.source.color, if (Ui.light) 0.14f else 0.20f)
         c.drawRoundRect(r, ph / 2, ph / 2, fill)
         fill.color = a.source.color
         c.drawCircle(x + dp(10f), r.centerY(), dp(3.5f), fill)
         pillP.color = Ui.TEXT
-        c.drawText(text, x + dp(18f), r.centerY() - (pillP.ascent() + pillP.descent()) / 2, pillP)
-        // начало заметки — справа от плашки источника
+        val y3 = r.centerY() - (pillP.ascent() + pillP.descent()) / 2
+        FitText.draw(c, rw.source, x + dp(18f), y3, pillP, textW)
+        // заметка — справа от плашки источника; длинная не помещается, тогда только метка, что она есть
         if (rw.note.isNotEmpty()) {
             val nx = r.right + dp(10f)
-            if (right - nx > dp(40f)) {
-                pillP.color = Ui.TEXT3
-                c.drawText(Ui.ellipsize(pillP, "✎ " + rw.note.replace('\n', ' '), right - nx), nx,
-                    r.centerY() - (pillP.ascent() + pillP.descent()) / 2, pillP)
-            }
+            val full = "✎ " + rw.note.replace('\n', ' ')
+            val fits = FitText.scale(pillP, full, right - nx) >= 0.8f
+            pillP.color = Ui.TEXT3
+            FitText.draw(c, if (fits) full else "✎", nx, y3, pillP, right - nx)
         }
     }
 }

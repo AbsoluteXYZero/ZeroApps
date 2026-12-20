@@ -88,7 +88,7 @@ object Apps {
         false
     }
 
-    private fun info(pm: PackageManager, p: PackageInfo): AppInfo? {
+    internal fun info(pm: PackageManager, p: PackageInfo): AppInfo? {
         val ai = p.applicationInfo ?: return null
         val system = ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         var installer = ""
@@ -127,49 +127,4 @@ object Apps {
     } catch (e: PackageManager.NameNotFoundException) {
         pkg
     }
-
-    /** Сохраняемый список: без системных, если они скрыты, и без исключённых пользователем. */
-    fun snapshot(ctx: Context, all: List<AppInfo>, prefs: Prefs): Snapshot {
-        val excl = prefs.excluded
-        val apps = all.filter { (prefs.showSystem || !it.system) && it.pkg !in excl }
-        val mine = LinkStore.mine(ctx)
-        val links = apps.mapNotNull { a -> mine[a.pkg]?.takeIf { it.links.isNotEmpty() || it.note.isNotBlank() }?.let { a.pkg to it } }.toMap()
-        return Snapshot(System.currentTimeMillis(), device(ctx), ListFile.sorted(apps), links)
-    }
-
-    private fun model(): String {
-        val maker = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        return if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
-    }
-
-    /** Имя устройства из настроек или торговое название («POCO F3») — оно понятнее кода модели («M2012K11AG»). */
-    private fun deviceName(ctx: Context): String {
-        val name = try {
-            android.provider.Settings.Global.getString(ctx.contentResolver, android.provider.Settings.Global.DEVICE_NAME)
-        } catch (e: Exception) {
-            null
-        }?.trim().orEmpty()
-        if (name.isNotEmpty() && !name.equals(Build.MODEL, true) && !name.equals(model(), true)) return name
-        // иначе — торговое название, которое производитель прописал в прошивке («POCO F3»)
-        return listOf("ro.product.marketname", "ro.product.vendor.marketname", "ro.config.marketing_name")
-            .map { prop(it).trim() }.firstOrNull { it.isNotEmpty() && !it.equals(Build.MODEL, true) }.orEmpty()
-    }
-
-    /** Системное свойство Android; пустая строка, если его нет или прочитать не дали. */
-    private fun prop(key: String): String = try {
-        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as String
-    } catch (e: Throwable) {
-        ""
-    }
-
-    /** Модель телефона и версия Android — подпись к сохранённому списку. */
-    fun device(ctx: Context): String {
-        val name = deviceName(ctx)
-        val phone = if (name.isEmpty()) model() else "$name (${Build.MODEL})"
-        return "$phone · Android ${Build.VERSION.RELEASE}"
-    }
-
-    /** Короткое имя телефона для имени файла: «POCO F3», без символов, которые не любят файловые системы. */
-    fun shortName(ctx: Context): String =
-        deviceName(ctx).ifEmpty { model() }.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().ifEmpty { "phone" }
 }

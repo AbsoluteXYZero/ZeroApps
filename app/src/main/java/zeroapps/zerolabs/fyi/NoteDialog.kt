@@ -6,12 +6,12 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Заметка к приложению: несколько строк свободного текста; сохраняется вместе со ссылками (и на WebDAV). */
+/** Заметка к приложению: несколько строк свободного текста. */
 object NoteDialog {
     fun show(a: MainActivity, pkg: String, label: String, done: () -> Unit) {
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
-        val old = LinkStore.note(a, pkg)
+        val old = NoteStore.get(a, pkg)
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(22f), px(22f), px(22f), px(4f))
@@ -32,9 +32,9 @@ object NoteDialog {
         box.addView(field)
         val b = AlertDialog.Builder(a)
             .setView(box)
-            .setPositiveButton(R.string.dav_save) { _, _ -> LinkStore.setNote(a, pkg, field.text.toString()); done() }
+            .setPositiveButton(R.string.save) { _, _ -> NoteStore.set(a, pkg, field.text.toString()); done() }
             .setNegativeButton(android.R.string.cancel) { _, _ -> done() }
-        if (old.isNotEmpty()) b.setNeutralButton(R.string.lk_delete) { _, _ -> LinkStore.setNote(a, pkg, ""); done() }
+        if (old.isNotEmpty()) b.setNeutralButton(R.string.delete) { _, _ -> NoteStore.set(a, pkg, ""); done() }
         val d = b.create()
         d.show()
         Ui.glassDialog(d)

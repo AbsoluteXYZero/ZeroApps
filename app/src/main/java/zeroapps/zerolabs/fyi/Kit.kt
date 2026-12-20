@@ -5,7 +5,7 @@ import android.content.Context
 import zeroapps.zerolabs.fyi.uikit.Haptics
 import zeroapps.zerolabs.fyi.uikit.Help
 
-/** Общие файлы из android-ui-kit (EdgeBlur, Haptics, Help) — настройка под AppShelf: хранение, цвета, анимация. */
+/** Общие файлы из android-ui-kit (EdgeBlur, Haptics, Help) — настройка под Zero Apps: хранение, цвета, анимация. */
 object Kit {
     fun init(ctx: Context) {
         Haptics.init(ctx, ctx.applicationContext.getSharedPreferences("prefs", Context.MODE_PRIVATE))

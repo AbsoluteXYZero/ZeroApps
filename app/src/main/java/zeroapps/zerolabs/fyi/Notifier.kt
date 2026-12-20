@@ -1,0 +1,85 @@
+package zeroapps.zerolabs.fyi
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+
+/** All notifications of the app. A tap on one opens the event log. */
+object Notifier {
+    private const val CHANGES = "changes"
+    private const val SCAN = "scan"
+    private const val ERRORS = "errors"
+
+    const val ID_SCAN = 1
+    private const val ID_SUMMARY = 2
+    private const val ID_NO_CHANGE = 3
+    private const val ID_ERROR = 4
+
+    /** Above this number, one summary replaces the notifications per app (for example after a system update). */
+    private const val SEPARATE = 3
+
+    private fun manager(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
+
+    // Below targetSdk 33 the app cannot ask for the notification permission itself. Android shows its prompt when the
+    // app creates its first channel while a screen is open, so the main screen calls this function.
+    fun createChannels(ctx: Context) {
+        val changes = NotificationChannel(CHANGES, ctx.getString(R.string.nt_changes), NotificationManager.IMPORTANCE_HIGH)
+        val scan = NotificationChannel(SCAN, ctx.getString(R.string.nt_scan), NotificationManager.IMPORTANCE_LOW)
+        val errors = NotificationChannel(ERRORS, ctx.getString(R.string.nt_errors), NotificationManager.IMPORTANCE_HIGH)
+        manager(ctx).createNotificationChannels(listOf(changes, scan, errors))
+    }
+
+    private fun builder(ctx: Context, channel: String, text: String): Notification.Builder {
+        createChannels(ctx)
+        val open = Intent(ctx, LogActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return Notification.Builder(ctx, channel)
+            .setSmallIcon(R.drawable.ic_stat_delta)
+            .setContentTitle(ctx.getString(R.string.app_name))
+            .setContentText(text)
+            .setContentIntent(PendingIntent.getActivity(ctx, 0, open, flags))
+            .setAutoCancel(true)
+    }
+
+    fun show(ctx: Context, events: List<LogEvent>) {
+        if (events.size > SEPARATE) {
+            val text = ctx.getString(R.string.nt_summary, events.size)
+            manager(ctx).notify(ID_SUMMARY, builder(ctx, CHANGES, text).build())
+            return
+        }
+        for (event in events) {
+            val text = when (event.type) {
+                EventType.INSTALLED -> R.string.nt_installed
+                EventType.UPDATED -> R.string.nt_updated
+                EventType.REMOVED -> R.string.nt_removed
+            }
+            // One id per package: a newer event replaces the older notification of the same app.
+            manager(ctx).notify(event.pkg.hashCode(), builder(ctx, CHANGES, ctx.getString(text, event.label)).build())
+        }
+    }
+
+    fun showNoChange(ctx: Context) =
+        manager(ctx).notify(ID_NO_CHANGE, builder(ctx, SCAN, ctx.getString(R.string.nt_no_change)).build())
+
+    fun showError(ctx: Context, e: Exception) {
+        val text = ctx.getString(R.string.nt_error, e.message ?: e.toString())
+        manager(ctx).notify(ID_ERROR, builder(ctx, ERRORS, text).build())
+    }
+
+    /** The ongoing notification of [ScanService]. Without a [total], the progress bar has no end. */
+    fun scan(ctx: Context, done: Int = 0, total: Int = 0): Notification {
+        val text = if (total > 0) ctx.getString(R.string.scan_progress, done, total) else ctx.getString(R.string.scan_running)
+        return builder(ctx, SCAN, text)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(total, done, total == 0)
+            .build()
+    }
+
+    fun updateScan(ctx: Context, done: Int, total: Int) = manager(ctx).notify(ID_SCAN, scan(ctx, done, total))
+}

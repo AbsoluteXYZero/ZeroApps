@@ -10,8 +10,8 @@ import zeroapps.zerolabs.fyi.uikit.M3Dialog
 import zeroapps.zerolabs.fyi.uikit.M3Surface
 
 /**
- * Цвета, шрифты и оформление AppShelf. Сам Material 3 Expressive (схема цветов, поверхности, окна) — в общем
- * наборе android-ui-kit ([M3]); здесь — темы AppShelf поверх него и короткие имена для остального кода.
+ * Цвета, шрифты и оформление Zero Apps. Сам Material 3 Expressive (схема цветов, поверхности, окна) — в общем
+ * наборе android-ui-kit ([M3]); здесь — темы Zero Apps поверх него и короткие имена для остального кода.
  */
 object Ui {
     /** Material 3 Expressive: тональные поверхности, крупные формы. */
@@ -56,7 +56,7 @@ object Ui {
     val heavy: Typeface get() = M3.heavy
     val regular: Typeface get() = M3.regular
 
-    /** Какая тема AppShelf применена сейчас (null — ещё никакая). */
+    /** Какая тема Zero Apps применена сейчас (null — ещё никакая). */
     var theme: Theme? = null; private set
 
     private fun mode(t: Theme) = when (t) {
@@ -86,18 +86,11 @@ object Ui {
         M3.apply(ctx, mode(t), Prefs(ctx).translucent)
     }
 
-    /** Версия для строки списка: «1.12.1», длинные хвосты («-beta (123)», хеши) обрезаются до 14 знаков. */
-    fun versionShort(v: String): String {
-        val t = v.trim().removePrefix("v")
-        return if (t.length <= 14) t else t.take(13) + "…"
-    }
-
     fun withAlpha(color: Int, a: Float) = M3.withAlpha(color, a)
     fun mix(a: Int, b: Int, t: Float) = M3.mix(a, b, t)
     fun dp(ctx: Context, v: Float) = M3.dp(ctx, v)
     fun sp(ctx: Context, v: Float) = M3.sp(ctx, v)
     fun textPaint(ctx: Context, sizeSp: Float, face: Typeface = regular, color: Int = TEXT) = M3.textPaint(ctx, sizeSp, face, color)
-    fun ellipsize(p: Paint, s: String, width: Float) = M3.ellipsize(p, s, width)
     fun ripple(ctx: Context, radiusDp: Float, insetH: Float = 0f, insetV: Float = 0f) = M3.ripple(ctx, radiusDp, insetH, insetV)
     fun pill(ctx: Context, fill: Int, stroke: Int = 0, radiusDp: Float = 100f) = M3.pill(ctx, fill, stroke, radiusDp)
 

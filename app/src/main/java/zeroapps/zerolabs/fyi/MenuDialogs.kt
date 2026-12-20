@@ -52,12 +52,10 @@ internal fun MainActivity.showMenu(anchor: View) {
             change(box2.isChecked)
         }
     }, LinearLayout.LayoutParams(-1, -2))
-    item(R.string.hi_title, R.string.h_history) { HistoryDialog.show(this) }
-    item(R.string.catalog_title, R.string.h_catalog) { CatalogDialog.show(this) }
+    item(R.string.log_title, R.string.h_log) { openLog() }
+    item(R.string.rs_title, R.string.h_rescan) { Rescan.showDialog(this) }
     item(R.string.theme, R.string.h_theme) { themeDialog() }
     item(R.string.haptics, R.string.h_haptics) { hapticsDialog() }
-    /* [ZeroLabs] 2026-12-19 9:23 PM - added: Install with menu item */
-    item(R.string.iw_title, R.string.h_install_with) { installWithDialog() }
     toggle(R.string.show_system, prefs.showSystem) { prefs.showSystem = it; render() }
     Help.attach(box.getChildAt(box.childCount - 1), R.string.show_system, R.string.h_system)
     item(R.string.about, R.string.h_about) { about() }
