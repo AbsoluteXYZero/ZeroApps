@@ -23,8 +23,8 @@ android {
         // PACKAGE_REPLACED / PACKAGE_REMOVED broadcasts to manifest receivers, and install detection stops.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 25
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {

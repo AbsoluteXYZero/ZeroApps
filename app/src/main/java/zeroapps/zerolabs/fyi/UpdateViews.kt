@@ -100,7 +100,8 @@ internal class UpdateRow(private val a: Activity, private val onUpdate: (AppUpda
     private val icon = ImageView(a)
     private val name = FitTextView(a, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
     private val mark = TextView(a).apply { textSize = 12.5f; typeface = Ui.medium; maxLines = 1 }
-    private val versions = FitTextView(a, 13f).apply { setTextColor(Ui.TEXT2) }
+    /* [ZeroLabs] 2026-12-21 12:35 PM - edited: long versions keep their size and scroll */
+    private val versions = ScrollText(a, 13f).apply { setTextColor(Ui.TEXT2) }
     private val button = ImageView(a).apply {
         setImageResource(R.drawable.ic_update)
         imageTintList = ColorStateList.valueOf(Ui.primary)

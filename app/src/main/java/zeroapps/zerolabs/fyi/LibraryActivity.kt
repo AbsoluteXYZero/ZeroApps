@@ -427,7 +427,8 @@ class LibraryActivity : Activity() {
 
     private inner class ItemRow : LinearLayout(this@LibraryActivity) {
         private val picture = PictureView(context, 11f)
-        private val name = FitTextView(context, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
+        /* [ZeroLabs] 2026-12-21 12:37 PM - edited: long titles keep their size and scroll */
+        private val name = ScrollText(context, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
         private val details = FitTextView(context, 13f).apply { setTextColor(Ui.TEXT2) }
         private val creator = FitTextView(context, 13f).apply { setTextColor(Ui.TEXT3) }
         private val price = TextView(context).apply {

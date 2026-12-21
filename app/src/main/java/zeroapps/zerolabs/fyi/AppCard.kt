@@ -149,7 +149,8 @@ object AppCard {
         head.addView(LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(a, 14f), 0, 0, 0)
-            addView(FitTextView(a, 20f).apply { text = subject.title; typeface = Ui.medium; setTextColor(Ui.TEXT) })
+            /* [ZeroLabs] 2026-12-21 12:37 PM - edited: long titles keep their size and scroll */
+            addView(ScrollText(a, 20f).apply { text = subject.title; typeface = Ui.medium; setTextColor(Ui.TEXT) })
             if (subject.subtitle.isNotEmpty())
                 addView(FitTextView(a, 13.5f).apply { text = subject.subtitle; setTextColor(Ui.TEXT2) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -172,7 +173,8 @@ object AppCard {
                 setPadding(0, px(a, 4f), 0, px(a, 4f))
                 addView(FitTextView(a, 13.5f).apply { setText(label); setTextColor(Ui.TEXT2) },
                     LinearLayout.LayoutParams(px(a, 110f), -2))
-                addView(FitTextView(a, 13.5f).apply { text = value; setTextColor(Ui.TEXT) },
+                /* [ZeroLabs] 2026-12-21 12:35 PM - edited: long versions keep their size and scroll */
+                addView(ScrollText(a, 13.5f).apply { text = value; setTextColor(Ui.TEXT) },
                     LinearLayout.LayoutParams(0, -2, 1f))
             })
         }

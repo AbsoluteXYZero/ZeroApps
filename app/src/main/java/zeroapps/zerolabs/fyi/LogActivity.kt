@@ -315,7 +315,8 @@ class LogActivity : Activity() {
         private val name = FitTextView(context, 16f).apply { typeface = Ui.medium; setTextColor(Ui.TEXT) }
         private val time = TextView(context).apply { textSize = 12.5f; maxLines = 1; setTextColor(Ui.TEXT3) }
         private val type = TextView(context).apply { textSize = 13f; maxLines = 1; typeface = Ui.medium }
-        private val details = FitTextView(context, 13f).apply { setTextColor(Ui.TEXT2) }
+        /* [ZeroLabs] 2026-12-21 12:35 PM - edited: long versions keep their size and scroll */
+        private val details = ScrollText(context, 13f).apply { setTextColor(Ui.TEXT2) }
 
         init {
             gravity = Gravity.CENTER_VERTICAL
