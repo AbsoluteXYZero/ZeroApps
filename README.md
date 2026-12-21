@@ -29,6 +29,7 @@ The Google Play Store leaves gaps in how it handles your apps. Zero Apps fills t
   - [Updates](#updates)
   - [Play library](#play-library)
   - [Notifications](#notifications)
+  - [What runs when](#what-runs-when)
   - [Look and settings](#look-and-settings)
 - [Requirements](#requirements)
 - [Privacy and security](#privacy-and-security)
@@ -141,6 +142,19 @@ The first sync of a large library takes 1 to 2 minutes. Later syncs are faster.
 | Updates of priority apps | A priority app has a new version. One notification for each version. |
 | Apps removed from Play | Google Play removes an installed app. One notification for each app. |
 | Scan progress | A background rescan or a library sync runs. |
+
+### What runs when
+
+| Task | When it runs | Background |
+|---|---|---|
+| Event log | At once, when Android reports an install, update or removal | Yes |
+| Background rescan | Optional, from every 30 minutes to once a day | Yes |
+| Update check | Every 30 minutes, and when you open the app if the last check is older than 15 minutes. Also when you tap **Check now**. | Yes |
+| Removed from Play and Abandoned check | Once a day, together with an update check | Yes |
+| Play library sync | When you open the Play library and the last sync is older than one day. Also when you tap **Sync**, or when you choose an account. | No |
+| Update for you | Only when you tap **Update** or **Update selected** | No |
+
+The "In my Play library" filter uses the data of the last library sync.
 
 ### Look and settings
 
