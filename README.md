@@ -117,6 +117,10 @@ Zero Apps asks Google Play for updates of the apps that Play installed. It asks 
 2. Zero Apps taps **Update**. For a disabled app, it taps **Enable** first.
 3. A status line and a ring show the progress. You can stop the run.
 
+<p align="center"><img src="docs/screenshots/update-run.webp" width="300" alt="Zero Apps updates three selected apps: it opens each Play Store page, taps Update and shows the progress"></p>
+
+In this recording, Zero Apps updates three apps. The parts where only the progress changes are 8 times faster than in reality.
+
 This needs the accessibility permission "Zero Apps update button". The service reads only the Play Store, and only during a run.
 
 Zero Apps never downloads or installs an APK. The Play Store does the update.
