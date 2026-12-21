@@ -9,6 +9,9 @@ import android.os.Bundle
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/* [ZeroLabs] 2026-12-20 11:07 PM - added: own error for the translated text */
+class TokenMissing : IOException("Google returned no token for this account")
+
 /** Google wants the user to approve the access first: open [intent], then try again. */
 class ApprovalNeeded(val intent: Intent) : IOException("Google asks for approval")
 
@@ -61,7 +64,7 @@ class PlayAccount(private val ctx: Context) {
         if (token.isNotEmpty()) return token
         val approval = approvalIntent(result)
         if (approval != null) throw ApprovalNeeded(approval)
-        throw IOException("Google returned no token for this account")
+        throw TokenMissing()
     }
 
     fun invalidate(token: String) = manager.invalidateAuthToken(TYPE, token)

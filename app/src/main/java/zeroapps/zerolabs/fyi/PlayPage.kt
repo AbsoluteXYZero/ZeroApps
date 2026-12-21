@@ -20,11 +20,19 @@ internal sealed interface PageStep {
     data object NoButton : PageStep
 }
 
-/** Reads a Play page. No Android dependencies, so the unit tests cover it. The texts are those of the English Play Store. */
+/** Reads a Play page. No Android dependencies, so the unit tests cover it. */
 internal object PlayPage {
-    private const val UPDATE = "update"
-    private const val ENABLE = "enable"
-    private val RUNNING = setOf("cancel", "pending", "pending…", "installing", "installing…")
+    /* [ZeroLabs] 2026-12-20 11:07 PM - edited: button texts in the languages of the app */
+    // All languages count at the same time, because the Play Store follows the phone and not the language of this app.
+    // The order in each set: English, German, Spanish, French, Portuguese, Russian. Spanish has two words for "enable".
+    private val UPDATE = setOf("update", "aktualisieren", "actualizar", "mettre à jour", "atualizar", "обновить")
+    private val ENABLE = setOf("enable", "aktivieren", "habilitar", "activar", "activer", "ativar", "включить")
+    private val RUNNING = setOf(
+        "cancel", "abbrechen", "cancelar", "annuler", "отмена", "отменить",
+        "pending", "pending…", "ausstehend", "ausstehend…", "pendiente", "pendiente…", "en attente", "en attente…",
+        "pendente", "pendente…", "ожидание", "ожидание…",
+        "installing", "installing…", "wird installiert…", "instalando…", "installation…", "установка…",
+    )
 
     /**
      * [names]: the app's name on Play and on the phone. One of them must be on the page. Without this rule, the run could
@@ -33,8 +41,8 @@ internal object PlayPage {
     fun read(items: List<PageItem>, names: List<String>, enablePressed: Boolean): PageStep {
         val title = items.firstOrNull { item -> names.any { isName(item.text, it) } } ?: return PageStep.Loading
         // Buttons of this app are below its name. Other apps on the page are farther down, so the first match counts.
-        fun find(word: String) = items.withIndex()
-            .filter { (_, item) -> item.enabled && item.top >= title.top && item.text.trim().equals(word, ignoreCase = true) }
+        fun find(words: Set<String>) = items.withIndex()
+            .filter { (_, item) -> item.enabled && item.top >= title.top && item.text.trim().lowercase() in words }
             .minByOrNull { (_, item) -> item.top }
             ?.index
 

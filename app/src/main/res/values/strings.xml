@@ -1,10 +1,10 @@
 <resources>
-    <string name="app_name">Zero Apps</string>
+    <string name="app_name" translatable="false">Zero Apps</string>
     <string name="search">Search</string>
     <string name="search_apps">Search apps</string>
     <string name="translucency">Transparency</string>
     <string name="h_search">Tap anywhere on the bar to search by name, package and your notes. The summary and filters hide while searching.</string>
-    <string name="h_more">Menu: event log, Play library, background rescan, update check, theme, vibration, system apps, about.</string>
+    <string name="h_more">Menu: event log, Play library, background rescan, update check, language, theme, vibration, system apps, about.</string>
     <string name="h_chip">Show only apps from this source. Tap again to clear the filter.</string>
     <string name="h_summary_t">Summary</string>
     <string name="h_summary">How many apps and where they came from. Long-press a list row to select several apps.</string>
@@ -44,16 +44,16 @@
     <string name="copied">Copied</string>
     <string name="no_store">No app can open this</string>
 
-    <string name="src_play">Google Play</string>
-    <string name="src_fdroid">F-Droid</string>
-    <string name="src_aurora">Aurora Store</string>
-    <string name="src_obtainium">Obtainium</string>
-    <string name="src_rustore">RuStore</string>
-    <string name="src_getapps">GetApps</string>
-    <string name="src_galaxy">Galaxy Store</string>
-    <string name="src_appgallery">AppGallery</string>
-    <string name="src_amazon">Amazon Appstore</string>
-    <string name="src_apk">APK</string>
+    <string name="src_play" translatable="false">Google Play</string>
+    <string name="src_fdroid" translatable="false">F-Droid</string>
+    <string name="src_aurora" translatable="false">Aurora Store</string>
+    <string name="src_obtainium" translatable="false">Obtainium</string>
+    <string name="src_rustore" translatable="false">RuStore</string>
+    <string name="src_getapps" translatable="false">GetApps</string>
+    <string name="src_galaxy" translatable="false">Galaxy Store</string>
+    <string name="src_appgallery" translatable="false">AppGallery</string>
+    <string name="src_amazon" translatable="false">Amazon Appstore</string>
+    <string name="src_apk" translatable="false">APK</string>
     <string name="src_apk_via">APK · via %s</string>
     <string name="src_preinstalled">Preinstalled</string>
     <string name="src_other">Other installer</string>
@@ -186,7 +186,7 @@
     <string name="lib_last_purchase">Last purchase</string>
     <string name="lib_purchases">Purchases</string>
     <string name="lib_price">Price</string>
-    <string name="lib_store">Google Play</string>
+    <string name="lib_store" translatable="false">Google Play</string>
     <string name="lib_gone">No longer available</string>
     <string name="lib_id">Id</string>
     <string name="lib_copy_title">Copy name</string>
@@ -304,4 +304,17 @@
     <string name="account_text">Zero Apps needs your Google account to show the updates and the Play library. The first time, it registers with Google Play as a device.</string>
     <string name="account_choose">Choose account</string>
     <string name="account_later">Later</string>
+
+    <!-- [ZeroLabs] 2026-12-20 11:07 PM - added: language choice, and error texts that were in the code -->
+    <string name="lang_title">Language</string>
+    <string name="lang_phone">Phone language</string>
+    <string name="h_language">The language of Zero Apps. It does not change the language of the phone.</string>
+    <string name="err_play">Google Play error: %s</string>
+    <string name="err_empty">The Play reply is empty</string>
+    <string name="err_no_library">The Play reply has no library</string>
+    <string name="err_not_registered">Google did not register this phone</string>
+    <string name="err_no_profile">Google did not accept the phone description</string>
+    <string name="err_refused">Google Play refused the request</string>
+    <string name="err_unreadable">Zero Apps cannot read the Play reply</string>
+    <string name="err_no_token">Google returned no token for this account</string>
 </resources>

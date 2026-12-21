@@ -71,7 +71,7 @@ class LibrarySyncService : Service() {
                 LibrarySyncState.finish(approval = e.intent)
             } catch (e: Exception) {
                 /* [ZeroLabs] 2026-12-20 7:41 PM - edited: readable error text */
-                LibrarySyncState.finish(error = errorText(e))
+                LibrarySyncState.finish(error = errorText(this, e))
             }
             stopSelf()
         }.also { it.start() }

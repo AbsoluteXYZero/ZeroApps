@@ -23,6 +23,14 @@ class PlayPageTest {
         assertEquals(PageStep.NoButton, read("zerotap", "Open", "Last updated", "Auto update", "Updates available"))
     }
 
+    /* [ZeroLabs] 2026-12-20 11:07 PM - added: Play Store in other languages */
+    @Test fun readsOtherLanguages() {
+        for (word in listOf("Aktualisieren", "Actualizar", "Mettre à jour", "Atualizar", "Обновить"))
+            assertEquals(PageStep.Press(1, enable = false), read("zerotap", word))
+        assertEquals(PageStep.Press(1, enable = true), read("zerotap", "Aktivieren"))
+        assertEquals(PageStep.AlreadyRunning, read("zerotap", "Отмена"))
+    }
+
     @Test fun ignoresButtonsAboveTheName() {
         assertEquals(PageStep.NoButton, read("Update", "zerotap", "Open"))
     }

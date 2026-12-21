@@ -31,6 +31,7 @@ The Google Play Store leaves gaps in how it handles your apps. Zero Apps fills t
   - [Notifications](#notifications)
   - [What runs when](#what-runs-when)
   - [Look and settings](#look-and-settings)
+  - [Languages](#languages)
 - [Requirements](#requirements)
 - [Privacy and security](#privacy-and-security)
 - [Build](#build)
@@ -163,10 +164,21 @@ The menu at the top right has these items:
 - **Event log**
 - **Background rescan**
 - **Update check:** how often the app checks for updates in the background, from every 30 minutes to once a day, or off.
+- **Language:** English, German, Spanish, French, Brazilian Portuguese or Russian. All except English are [experimental](#languages). By default, the app uses the language of the phone. This item needs Android 13 or newer.
 - **Theme:** Follow system, Dark, Light, AMOLED black or Graphite. Transparency is optional.
 - **Vibration:** the strength and the method. Each choice plays a sample.
 - **System apps:** show or hide them in the list.
 - **About**
+
+### Languages
+
+Zero Apps is available in English, German, Spanish, French, Brazilian Portuguese and Russian. On Android 12, the app always uses the language of the phone.
+
+**All languages except English are experimental.** Claude made the translations, and no native speaker has checked them. Some text can be wrong or too long for its place.
+
+**Update for you** looks for the button text on the Play Store page. It is tested only with the Play Store in English. It also knows the button texts in the other five languages, but these are not tested. In all other languages, it cannot find the button.
+
+If you have a problem with a language, please [open a support ticket](https://github.com/AbsoluteXYZero/ZeroApps/issues/new) on GitHub. Write which language you use and what is wrong. A screenshot helps.
 
 ## Requirements
 
@@ -222,7 +234,7 @@ No security vendor on VirusTotal flagged the APK of release 1.0. [See the full V
 
 <p align="center"><a href="https://www.virustotal.com/gui/file/2a1185bc5db166b6cfb83f5603bc2f5f523622cc98c58016501b62cfb4aeec16"><img src="docs/screenshots/virustotal.jpg" width="520" alt="VirusTotal: 0 of 65 security vendors flagged Zero-Apps-1.0.apk"></a></p>
 
-If you have doubts, scan the APK yourself. The SHA-256 of the file is on the [release page](https://github.com/AbsoluteXYZero/ZeroApps/releases/tag/v1.0).
+If you have doubts, scan the APK yourself. The SHA-256 of each APK is on its [release page](https://github.com/AbsoluteXYZero/ZeroApps/releases).
 
 ## Build
 

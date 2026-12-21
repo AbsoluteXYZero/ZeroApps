@@ -5,13 +5,25 @@ import android.net.Uri
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
+import zeroapps.zerolabs.fyi.R
 
-class PlayException(message: String, val code: Int = 0) : IOException(message)
+/* [ZeroLabs] 2026-12-20 11:07 PM - edited: error texts in the language of the app */
+/** [text] is a string resource that replaces [message] on the screen; 0 means that the message comes from Google. */
+class PlayException(message: String, val code: Int = 0, val text: Int = 0) : IOException(message)
 
 /* [ZeroLabs] 2026-12-20 7:41 PM - added: readable error text */
 /** Error text for the screen. The build renames the classes of the app, so their names mean nothing to a user. */
-internal fun errorText(e: Exception): String =
-    if (e is PlayException) "Google Play error: " + e.message.orEmpty() else e.javaClass.simpleName + ": " + e.message.orEmpty()
+internal fun errorText(ctx: Context, e: Exception): String {
+    val reason = when (e) {
+        is PlayException -> if (e.text == 0) e.message.orEmpty() else ctx.getString(e.text)
+        is ProtoException -> ctx.getString(R.string.err_unreadable)
+        is TokenMissing -> ctx.getString(R.string.err_no_token)
+        else -> return e.javaClass.simpleName + ": " + e.message.orEmpty()
+    }
+    val code = if (e is PlayException && e.code != 0) " (HTTP ${e.code})" else ""
+    return ctx.getString(R.string.err_play, reason + code)
+}
 
 /** One owned item as the server sends it. [docId] has no type prefix. */
 internal data class LibraryRecord(
@@ -71,11 +83,12 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
             val wrapper = ProtoMessage(reply)
             val error = wrapper.message(COMMANDS)?.text(DISPLAY_ERROR).orEmpty()
             if (error.isNotEmpty()) throw PlayException(error)
-            return wrapper.message(PAYLOAD) ?: throw PlayException("The Play reply is empty")
+            return wrapper.message(PAYLOAD) ?: throw PlayException("The Play reply is empty", text = R.string.err_empty)
         }
 
         fun parseLibrary(payload: ProtoMessage): LibraryPage {
-            val replication = payload.message(PAYLOAD_LIBRARY) ?: throw PlayException("The Play reply has no library")
+            val replication = payload.message(PAYLOAD_LIBRARY)
+                ?: throw PlayException("The Play reply has no library", text = R.string.err_no_library)
             val updates = replication.messages(1)
             val records = updates.flatMap { it.messages(4) }.map { item ->
                 val document = item.message(1)
@@ -198,14 +211,15 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
         val headers = mapOf("app" to "com.google.android.gms", "User-Agent" to profile.checkInUserAgent)
         val reply = ProtoMessage(send("$BASE/checkin", headers, profile.checkInRequest().bytes()))
         val id = reply.number(7)
-        if (id == 0L) throw PlayException("Google did not register this phone")
+        if (id == 0L) throw PlayException("Google did not register this phone", text = R.string.err_not_registered)
         account.saveDevice(java.lang.Long.toHexString(id), reply.text(12))
     }
 
     private fun uploadDeviceConfig() {
         val request = ProtoWriter().message(1, profile.configuration())
         val config = post("uploadDeviceConfig", request).message(PAYLOAD_DEVICE_CONFIG)?.text(1).orEmpty()
-        if (config.isEmpty()) throw PlayException("Google did not accept the phone description")
+        if (config.isEmpty())
+            throw PlayException("Google did not accept the phone description", text = R.string.err_no_profile)
         account.saveConfigToken(config)
     }
 
@@ -229,14 +243,15 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
 
     /**
      * The newest version of each app for a device. [updateCheck] asks the way an update check does: the
-     * answer then has the version, but not the release notes.
+     * answer then has the version, but not the release notes. [language] is the language of the texts in the answer.
      */
-    fun updateInfo(packages: List<String>, updateCheck: Boolean): Map<String, UpdateInfo> {
+    /* [ZeroLabs] 2026-12-20 11:07 PM - edited: the caller can choose the language of the answer */
+    fun updateInfo(packages: List<String>, updateCheck: Boolean, language: Locale = Locale.getDefault()): Map<String, UpdateInfo> {
         val path = if (updateCheck) "bulkDetails?au=1" else "bulkDetails"
         val found = HashMap<String, UpdateInfo>()
         for (chunk in packages.sorted().chunked(UPDATES_PER_REQUEST)) {
             val request = ProtoWriter().texts(1, chunk).flag(3, true)
-            found += parseUpdateInfo(payload(call(path, request.bytes())))
+            found += parseUpdateInfo(payload(call(path, request.bytes(), language)))
         }
         return found
     }
@@ -252,15 +267,15 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
     private fun post(path: String, request: ProtoWriter) = payload(call(path, request.bytes()))
 
     /** Send a request with the account's token. Without a [body], it is a GET request. */
-    private fun call(path: String, body: ByteArray?): ByteArray {
+    private fun call(path: String, body: ByteArray?, language: Locale = Locale.getDefault()): ByteArray {
         val used = token
         try {
-            return send("$FDFE/$path", playHeaders(), body)
+            return send("$FDFE/$path", playHeaders(language), body)
         } catch (e: PlayException) {
             if (e.code != 401 && e.code != 403) throw e
             // The token has expired: get a new one and try one more time.
             renewToken(used)
-            return send("$FDFE/$path", playHeaders(), body)
+            return send("$FDFE/$path", playHeaders(language), body)
         }
     }
 
@@ -272,8 +287,8 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
         token = account.token()
     }
 
-    private fun playHeaders(): Map<String, String> {
-        val headers = profile.headers().toMutableMap()
+    private fun playHeaders(language: Locale): Map<String, String> {
+        val headers = profile.headers(language).toMutableMap()
         headers["Authorization"] = "GoogleLogin auth=$token"
         headers["X-DFE-Device-Id"] = account.deviceId
         if (account.consistencyToken.isNotEmpty())
@@ -309,15 +324,15 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
             val code = connection.responseCode
             if (code in 200..299) return connection.inputStream.use { it.readBytes() }
             val reply = connection.errorStream?.use { it.readBytes() } ?: ByteArray(0)
-            throw PlayException(errorText(reply) + " (HTTP $code)", code)
+            val message = serverMessage(reply)
+            if (message.isNotEmpty()) throw PlayException(message, code)
+            throw PlayException("Google Play refused the request", code, R.string.err_refused)
         } finally {
             connection.disconnect()
         }
     }
 
     /** The server's own message from an error reply. Not every error reply has one. */
-    private fun errorText(reply: ByteArray): String {
-        val message = runCatching { ProtoMessage(reply).message(COMMANDS)?.text(DISPLAY_ERROR) }.getOrNull()
-        return if (message.isNullOrEmpty()) "Google Play refused the request" else message
-    }
+    private fun serverMessage(reply: ByteArray): String =
+        runCatching { ProtoMessage(reply).message(COMMANDS)?.text(DISPLAY_ERROR) }.getOrNull().orEmpty()
 }

@@ -503,7 +503,12 @@ class MainActivity : Activity() {
         Help.attach(summary, R.string.h_summary_t, R.string.h_summary)
         list.addHeaderView(box, null, false)
         // ListView does not shrink a footer that is gone, only its content: the links sit in their own frame.
-        list.addFooterView(android.widget.FrameLayout(this).apply { addView(updateLinks) }, null, false)
+        /* [ZeroLabs] 2026-12-20 11:07 PM - edited: the links scroll when the words of a language are too long for one row */
+        list.addFooterView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+            addView(updateLinks)
+        }, null, false)
     }
 
     private fun buildUpdateLines() {
@@ -850,7 +855,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private val dayFmt by lazy { SimpleDateFormat("d MMM yyyy", Locale.getDefault()) }
+    /* [ZeroLabs] 2026-12-20 11:07 PM - edited: dates in the order of the chosen language */
+    private val dayFmt by lazy { dateFormat("dMMMyyyy") }
+    /** A date format with the parts of [parts], in the order that the language uses. */
+    private fun dateFormat(parts: String): SimpleDateFormat {
+        val locale = Locale.getDefault()
+        return SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, parts), locale)
+    }
     fun dateText(ms: Long) = if (ms <= 0) "" else dayFmt.format(Date(ms))
 
     // ---------- header: summary and filters ----------
@@ -961,7 +972,8 @@ class MainActivity : Activity() {
         Ui.glassDialog(dialog)
     }
 
-    private val monthFmt by lazy { SimpleDateFormat("LLLL yyyy", Locale.getDefault()) }
+    /* [ZeroLabs] 2026-12-20 11:07 PM - edited: dates in the order of the chosen language */
+    private val monthFmt by lazy { dateFormat("LLLLyyyy") }
 
     /** Header above a group of rows. Empty: the order has no groups. */
     private fun sectionOf(app: AppInfo, order: AppOrder): String = when (order) {

@@ -46,8 +46,9 @@ internal class DeviceProfile(private val ctx: Context) {
             return "Android-Finsky/$PLAY_VERSION_NAME (" + values.joinToString(",") { it.first + "=" + it.second } + ")"
         }
 
-    fun headers(): Map<String, String> = mapOf(
-        "Accept-Language" to locale.language + "-" + locale.country,
+    /* [ZeroLabs] 2026-12-20 11:07 PM - edited: a language chosen in the app can have no country */
+    fun headers(language: Locale): Map<String, String> = mapOf(
+        "Accept-Language" to listOf(language.language, language.country).filter { it.isNotEmpty() }.joinToString("-"),
         "X-DFE-Client-Id" to "am-android-google",
         "User-Agent" to userAgent,
         "X-DFE-Content-Filters" to "",
@@ -55,7 +56,7 @@ internal class DeviceProfile(private val ctx: Context) {
         "X-DFE-Phenotype" to PlayHeaders.PHENOTYPE,
         "X-Limit-Ad-Tracking-Enabled" to "false",
         "X-Ad-Id" to "",
-        "X-DFE-UserLanguages" to locale.toString(),
+        "X-DFE-UserLanguages" to language.toString(),
         "X-DFE-Request-Params" to "timeoutMs=4000",
         "X-DFE-MCCMNC" to SIM_OPERATOR,
         "X-DFE-Network-Type" to "4",

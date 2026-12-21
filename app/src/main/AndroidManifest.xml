@@ -20,8 +20,10 @@
 
     <!-- [ZeroLabs] 2026-12-20 3:44 PM - edited: no unencrypted connections -->
     <!-- Below target 28, Android allows plain HTTP by default. All requests of the app use HTTPS. -->
+    <!-- [ZeroLabs] 2026-12-20 11:07 PM - added: list of languages for the Android settings -->
     <application
         android:allowBackup="true"
+        android:localeConfig="@xml/locales_config"
         android:usesCleartextTraffic="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

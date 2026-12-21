@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import java.util.Locale
 import zeroapps.zerolabs.fyi.play.ApprovalNeeded
 import zeroapps.zerolabs.fyi.play.LibraryStore
 import zeroapps.zerolabs.fyi.play.PlayAccount
@@ -111,7 +112,7 @@ class UpdateService : Service() {
                 getString(R.string.up_approval)
             } catch (e: Exception) {
                 /* [ZeroLabs] 2026-12-20 7:41 PM - edited: readable error text */
-                errorText(e)
+                errorText(this, e)
             }
             UpdateState.finished(error)
             schedule(this)
@@ -146,12 +147,15 @@ class UpdateService : Service() {
     private fun checkPages(api: PlayApi, installed: List<AppInfo>, answered: Set<String>, now: Long) {
         val owned = LibraryStore.ownedApps(this)
         val packages = installed.filter { it.source == Source.PLAY || it.pkg in owned }.map { it.pkg }
-        val pages = api.updateInfo(packages, updateCheck = false)
+        /* [ZeroLabs] 2026-12-20 11:07 PM - edited: ask in English */
+        // The release date comes as text, and its form in other languages is not always the one that Android reads.
+        val pages = api.updateInfo(packages, updateCheck = false, language = Locale.US)
         val missing = packages - answered - pages.keys
         val removed = missing.filterTo(HashSet()) { hasNoPage(api, it) }
         val released = HashMap<String, Long>()
         for ((pkg, info) in pages) {
-            UpdateRules.releaseDate(info.released)?.let { released[pkg] = it }
+            val date = UpdateRules.releaseDate(info.released, Locale.US) ?: UpdateRules.releaseDate(info.released)
+            if (date != null) released[pkg] = date
         }
         val old = UpdateStore.pages(this)
         val news = UpdateRules.newlyRemoved(removed, old)
