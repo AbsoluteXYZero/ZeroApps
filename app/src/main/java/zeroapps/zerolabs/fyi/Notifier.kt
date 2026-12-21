@@ -49,8 +49,8 @@ object Notifier {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return Notification.Builder(ctx, channel)
-            /* [ZeroLabs] 2026-12-19 11:26 PM - edited: app icon image for notifications */
-            .setSmallIcon(R.drawable.ic_stat_shelf)
+            /* [ZeroLabs] 2026-12-21 3:21 AM - edited: new app icon image for notifications */
+            .setSmallIcon(R.drawable.ic_stat_apps)
             .setContentTitle(ctx.getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(PendingIntent.getActivity(ctx, 0, open, flags))
