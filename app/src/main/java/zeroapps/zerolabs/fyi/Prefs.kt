@@ -44,6 +44,11 @@ class Prefs(ctx: Context) {
     var rescanNext: Long
         get() = sp.getLong("rescan_next", 0)
         set(v) = sp.edit().putLong("rescan_next", v).apply()
+    /* [ZeroLabs] 2026-12-20 7:46 PM - added: interval of the update check */
+    /** Minutes between two update checks in the background; 0 means off. */
+    var updateMinutes: Int
+        get() = sp.getInt("update_minutes", 30)
+        set(v) = sp.edit().putInt("update_minutes", v).apply()
     /** The main screen asked for the Google account once. */
     var accountAsked by bool("account_asked", false)
     var rescanNoChange by bool("rescan_no_change", false)

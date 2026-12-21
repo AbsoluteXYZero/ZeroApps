@@ -70,7 +70,8 @@ class LibrarySyncService : Service() {
             } catch (e: ApprovalNeeded) {
                 LibrarySyncState.finish(approval = e.intent)
             } catch (e: Exception) {
-                LibrarySyncState.finish(error = e.javaClass.simpleName + ": " + e.message.orEmpty())
+                /* [ZeroLabs] 2026-12-20 7:41 PM - edited: readable error text */
+                LibrarySyncState.finish(error = errorText(e))
             }
             stopSelf()
         }.also { it.start() }

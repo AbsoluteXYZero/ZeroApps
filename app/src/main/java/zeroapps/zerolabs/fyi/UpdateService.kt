@@ -1,5 +1,6 @@
 package zeroapps.zerolabs.fyi
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.Service
@@ -14,6 +15,7 @@ import zeroapps.zerolabs.fyi.play.PlayAccount
 import zeroapps.zerolabs.fyi.play.PlayApi
 import zeroapps.zerolabs.fyi.play.PlayException
 import zeroapps.zerolabs.fyi.play.UpdateInfo
+import zeroapps.zerolabs.fyi.play.errorText
 
 /** State of the update check, for the main screen. Read and changed on the main thread only. */
 internal object UpdateState {
@@ -46,7 +48,8 @@ internal object UpdateState {
  */
 class UpdateService : Service() {
     companion object {
-        private const val EVERY = 30 * 60 * 1000L
+        /* [ZeroLabs] 2026-12-20 7:46 PM - edited: the interval is a setting */
+        private val MINUTES = listOf(0, 30, 60, 180, 360, 720, 1440)
         /** Opening the app starts a check when the last one is older than this. */
         private const val FRESH = 15 * 60 * 1000L
         private const val DAY = 24 * 60 * 60 * 1000L
@@ -65,13 +68,30 @@ class UpdateService : Service() {
             if (account.name.isNotEmpty() && account.deviceId.isNotEmpty() && age > FRESH) check(ctx)
         }
 
-        /** Set the alarm for the next background check, or cancel it when no account is chosen. */
-        fun schedule(ctx: Context, delay: Long = EVERY) {
+        /* [ZeroLabs] 2026-12-20 7:46 PM - edited: the interval is a setting, and 0 turns the background check off */
+        /**
+         * Set the alarm for the next background check, or cancel it when no account is chosen or the check is off.
+         * [delay] replaces the interval once, for example after a restart.
+         */
+        fun schedule(ctx: Context, delay: Long? = null) {
             val alarms = ctx.getSystemService(AlarmManager::class.java)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val alarm = PendingIntent.getForegroundService(ctx, 0, intent(ctx), flags)
-            if (PlayAccount(ctx).name.isEmpty()) alarms.cancel(alarm)
-            else alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delay, alarm)
+            val minutes = Prefs(ctx).updateMinutes
+            if (PlayAccount(ctx).name.isEmpty() || minutes == 0) {
+                alarms.cancel(alarm)
+                return
+            }
+            val wait = delay ?: (minutes * 60 * 1000L)
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + wait, alarm)
+        }
+
+        fun showDialog(a: Activity) {
+            val prefs = Prefs(a)
+            Rescan.intervalDialog(a, R.string.uc_title, R.string.uc_text, MINUTES, prefs.updateMinutes, null) { minutes ->
+                prefs.updateMinutes = minutes
+                schedule(a)
+            }
         }
     }
 
@@ -90,7 +110,8 @@ class UpdateService : Service() {
             } catch (e: ApprovalNeeded) {
                 getString(R.string.up_approval)
             } catch (e: Exception) {
-                e.javaClass.simpleName + ": " + e.message.orEmpty()
+                /* [ZeroLabs] 2026-12-20 7:41 PM - edited: readable error text */
+                errorText(e)
             }
             UpdateState.finished(error)
             schedule(this)

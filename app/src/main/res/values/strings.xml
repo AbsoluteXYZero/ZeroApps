@@ -4,7 +4,7 @@
     <string name="search_apps">Search apps</string>
     <string name="translucency">Transparency</string>
     <string name="h_search">Tap anywhere on the bar to search by name, package and your notes. The summary and filters hide while searching.</string>
-    <string name="h_more">Menu: event log, background rescan, theme, vibration, system apps, about.</string>
+    <string name="h_more">Menu: event log, Play library, background rescan, update check, theme, vibration, system apps, about.</string>
     <string name="h_chip">Show only apps from this source. Tap again to clear the filter.</string>
     <string name="h_summary_t">Summary</string>
     <string name="h_summary">How many apps and where they came from. Long-press a list row to select several apps.</string>
@@ -141,6 +141,9 @@
         <item quantity="other">Every %d hours</item>
     </plurals>
     <string name="rs_no_change">Notify when nothing changed</string>
+    <string name="uc_title">Update check</string>
+    <string name="uc_text">How often Zero Apps asks Google Play in the background for updates of the apps that Play installed. When it is off, Zero Apps checks only when you open it or tap Check now.</string>
+    <string name="h_update_check">How often the app checks Google Play for updates in the background.</string>
     <string name="h_rescan">An optional full scan on a schedule, as a backup.</string>
 
     <!-- [ZeroLabs] 2026-12-19 10:11 PM - added: Play library -->

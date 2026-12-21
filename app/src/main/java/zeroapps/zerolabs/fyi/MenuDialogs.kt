@@ -55,6 +55,8 @@ internal fun MainActivity.showMenu(anchor: View) {
     item(R.string.log_title, R.string.h_log) { openLog() }
     item(R.string.lib_title, R.string.h_library) { openLibrary() }
     item(R.string.rs_title, R.string.h_rescan) { Rescan.showDialog(this) }
+    /* [ZeroLabs] 2026-12-20 7:46 PM - added: interval of the update check */
+    item(R.string.uc_title, R.string.h_update_check) { UpdateService.showDialog(this) }
     item(R.string.theme, R.string.h_theme) { themeDialog() }
     item(R.string.haptics, R.string.h_haptics) { hapticsDialog() }
     toggle(R.string.show_system, prefs.showSystem) { prefs.showSystem = it; render() }

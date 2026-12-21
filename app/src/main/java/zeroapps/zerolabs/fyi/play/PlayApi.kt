@@ -8,6 +8,11 @@ import java.net.URL
 
 class PlayException(message: String, val code: Int = 0) : IOException(message)
 
+/* [ZeroLabs] 2026-12-20 7:41 PM - added: readable error text */
+/** Error text for the screen. The build renames the classes of the app, so their names mean nothing to a user. */
+internal fun errorText(e: Exception): String =
+    if (e is PlayException) "Google Play error: " + e.message.orEmpty() else e.javaClass.simpleName + ": " + e.message.orEmpty()
+
 /** One owned item as the server sends it. [docId] has no type prefix. */
 internal data class LibraryRecord(
     val docId: String,
@@ -277,7 +282,19 @@ internal class PlayApi(ctx: Context, private val account: PlayAccount) {
         return headers
     }
 
+    /* [ZeroLabs] 2026-12-20 7:41 PM - added: one retry after a server error */
+    /** Google's servers sometimes fail for a moment with HTTP 500, and the same request works right after. */
     private fun send(url: String, headers: Map<String, String>, body: ByteArray?): ByteArray {
+        try {
+            return sendOnce(url, headers, body)
+        } catch (e: PlayException) {
+            if (e.code !in 500..599) throw e
+            Thread.sleep(2_000)
+            return sendOnce(url, headers, body)
+        }
+    }
+
+    private fun sendOnce(url: String, headers: Map<String, String>, body: ByteArray?): ByteArray {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15_000

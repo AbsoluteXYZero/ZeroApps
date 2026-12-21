@@ -102,7 +102,7 @@ The Event log records each install, update and removal. Each entry shows the old
 
 The slider below the summary switches between **All apps** and **Updates**.
 
-Zero Apps asks Google Play for updates of the apps that Play installed. It asks every 30 minutes and each time you open the app. It registers with Play as your phone, so the answer is the same as in the Play Store.
+Zero Apps asks Google Play for updates of the apps that Play installed. It asks every 30 minutes by default, and each time you open the app. You can change the interval in the menu. It registers with Play as your phone, so the answer is the same as in the Play Store.
 
 - **Correct list:** Play sometimes has a second build of the same version. The Play Store does not offer it, so Zero Apps does not show it.
 - **What's new:** shows the release notes, the size, the release date and new permissions.
@@ -149,7 +149,7 @@ The first sync of a large library takes 1 to 2 minutes. Later syncs are faster.
 |---|---|---|
 | Event log | At once, when Android reports an install, update or removal | Yes |
 | Background rescan | Optional, from every 30 minutes to once a day | Yes |
-| Update check | Every 30 minutes, and when you open the app if the last check is older than 15 minutes. Also when you tap **Check now**. | Yes |
+| Update check | Every 30 minutes by default. You can change the interval or turn it off in the menu. Also when you open the app if the last check is older than 15 minutes, and when you tap **Check now**. | Yes |
 | Removed from Play and Abandoned check | Once a day, together with an update check | Yes |
 | Play library sync | When you open the Play library and the last sync is older than one day. Also when you tap **Sync**, or when you choose an account. | No |
 | Update for you | Only when you tap **Update** or **Update selected** | No |
@@ -162,6 +162,7 @@ The menu at the top right has these items:
 
 - **Event log**
 - **Background rescan**
+- **Update check:** how often the app checks for updates in the background, from every 30 minutes to once a day, or off.
 - **Theme:** Follow system, Dark, Light, AMOLED black or Graphite. Transparency is optional.
 - **Vibration:** the strength and the method. Each choice plays a sample.
 - **System apps:** show or hide them in the list.
